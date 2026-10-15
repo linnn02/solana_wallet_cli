@@ -1,0 +1,22 @@
+[package]
+name = "crypto_garden"
+version = "0.1.0"
+description = "CryptoGarden on-chain vault and gardener card (Week 8 RK1)"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "crypto_garden"
+
+[features]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+
+[dependencies]
+anchor-lang = "0.30.1"
+anchor-spl = "0.30.1"
+
+[workspace]
