@@ -1,0 +1,18 @@
+{
+  "name": "crypto-garden-week9",
+  "version": "0.2.0",
+  "description": "CryptoGarden on Solana Anchor - Deposit & Share Tokens (Week 9)",
+  "scripts": {
+    "test": "ts-node tests/crypto_garden.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.30.1",
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0"
+  }
+}
