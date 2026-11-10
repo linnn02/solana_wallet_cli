@@ -88,3 +88,8 @@ cargo build-sbf
 ```bash
 solana program deploy target/deploy/crypto_garden.so --program-id target/deploy/crypto_garden-keypair.json
 ```
+
+
+## Интеграционная проверка в localnet
+
+Из каталога `crypto_garden` выполните `anchor test`. Команда собирает программу, запускает локальный валидатор и проверяет реальные инструкции Anchor и CPI Token Program; она не отправляет транзакции в Devnet.
