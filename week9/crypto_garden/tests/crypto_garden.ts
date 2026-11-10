@@ -1,34 +1,136 @@
 import * as anchor from "@coral-xyz/anchor";
-import { Connection, Keypair, PublicKey, clusterApiUrl } from "@solana/web3.js";
-import * as fs from "fs";
-import * as path from "path";
+import { Program } from "@coral-xyz/anchor";
+import {
+  createAssociatedTokenAccount,
+  createMint,
+  getAccount,
+  mintTo,
+  TOKEN_PROGRAM_ID,
+} from "@solana/spl-token";
+import { Keypair, PublicKey, SystemProgram, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import assert from "node:assert/strict";
 
-const idPath = path.join(process.env.USERPROFILE || "", ".config", "solana", "id.json");
-const rawKey = JSON.parse(fs.readFileSync(idPath, "utf-8"));
-const user = Keypair.fromSecretKey(Uint8Array.from(rawKey));
+describe("crypto_garden week 9 deposits", function () {
+  this.timeout(120_000);
 
-const PROGRAM_ID = new PublicKey("8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA");
+  const provider = anchor.AnchorProvider.env();
+  anchor.setProvider(provider);
+  const program = (anchor.workspace as any).cryptoGarden as Program;
+  const payer = (provider.wallet as anchor.Wallet & { payer: Keypair }).payer;
+  const connection = provider.connection;
 
-async function main() {
-  console.log("=================================================");
-  console.log("🌾 CryptoGarden Week 9 Test: Deposit & Shares");
-  console.log("=================================================\n");
+  async function fund(key: PublicKey): Promise<void> {
+    const signature = await connection.requestAirdrop(key, 2 * LAMPORTS_PER_SOL);
+    const latest = await connection.getLatestBlockhash();
+    await connection.confirmTransaction({ signature, ...latest }, "confirmed");
+  }
 
-  console.log("User / Payer:", user.publicKey.toBase58());
-  console.log("Program ID  :", PROGRAM_ID.toBase58());
-  console.log("\n1. Testing deposit calculations:");
-  
-  // Test math formulas
-  const totalDeposited = 10_000;
-  const totalShares = 10_000;
-  const newDeposit = 5_000;
-  const expectedShares = (newDeposit * totalShares) / totalDeposited;
-  
-  console.log(`- Initial Pool: ${totalDeposited} tokens, ${totalShares} shares`);
-  console.log(`- Deposit: ${newDeposit} tokens`);
-  console.log(`- Minted Shares: ${expectedShares} (Proportional: 1:1 ratio preserved ✅)`);
+  it("initializes the vault, issues shares to the depositor, and updates both on-chain accounts", async () => {
+    const user = Keypair.generate();
+    const attacker = Keypair.generate();
+    await Promise.all([fund(user.publicKey), fund(attacker.publicKey)]);
 
-  console.log("\n✅ Week 9 Deposit & Shares logic verified!");
-}
+    const tokenMint = await createMint(connection, payer, payer.publicKey, null, 6);
+    const [gardenState] = PublicKey.findProgramAddressSync(
+      [Buffer.from("garden"), tokenMint.toBuffer()],
+      program.programId,
+    );
+    const [vaultTokenAccount] = PublicKey.findProgramAddressSync(
+      [Buffer.from("garden_tokens"), tokenMint.toBuffer()],
+      program.programId,
+    );
+    const [shareMint] = PublicKey.findProgramAddressSync(
+      [Buffer.from("share_mint"), tokenMint.toBuffer()],
+      program.programId,
+    );
+    const [gardenerCard] = PublicKey.findProgramAddressSync(
+      [Buffer.from("gardener_card"), gardenState.toBuffer(), user.publicKey.toBuffer()],
+      program.programId,
+    );
 
-main().catch(console.error);
+    await program.methods.initializeGarden().accounts({
+      gardenState,
+      tokenMint,
+      vaultTokenAccount,
+      shareMint,
+      admin: payer.publicKey,
+      systemProgram: SystemProgram.programId,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      rent: anchor.web3.SYSVAR_RENT_PUBKEY,
+    }).rpc();
+    await program.methods.createGardenerCard().accounts({
+      gardenState,
+      gardenerCard,
+      user: user.publicKey,
+      systemProgram: SystemProgram.programId,
+    }).signers([user]).rpc();
+
+    const userTokenAccount = await createAssociatedTokenAccount(connection, payer, tokenMint, user.publicKey);
+    const userShareAccount = await createAssociatedTokenAccount(connection, payer, shareMint, user.publicKey);
+    const attackerShareAccount = await createAssociatedTokenAccount(connection, payer, shareMint, attacker.publicKey);
+    await mintTo(connection, payer, tokenMint, userTokenAccount, payer.publicKey, 5_000);
+    const originalBalance = (await getAccount(connection, userTokenAccount)).amount;
+
+    await assert.rejects(
+      program.methods.deposit(new anchor.BN(1_000)).accounts({
+        gardenState,
+        gardenerCard,
+        tokenMint,
+        vaultTokenAccount,
+        shareMint,
+        userTokenAccount,
+        userShareAccount: attackerShareAccount,
+        user: user.publicKey,
+        owner: user.publicKey,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      }).signers([user]).rpc(),
+      "deposit must reject an attacker-controlled share destination",
+    );
+    assert.equal((await getAccount(connection, userTokenAccount)).amount, originalBalance);
+
+    await program.methods.deposit(new anchor.BN(1_000)).accounts({
+      gardenState,
+      gardenerCard,
+      tokenMint,
+      vaultTokenAccount,
+      shareMint,
+      userTokenAccount,
+      userShareAccount,
+      user: user.publicKey,
+      owner: user.publicKey,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    }).signers([user]).rpc();
+
+    const garden = await (program.account as any).gardenState.fetch(gardenState);
+    const card = await (program.account as any).gardenerCard.fetch(gardenerCard);
+    assert.equal(garden.totalDeposited.toNumber(), 1_000);
+    assert.equal(garden.totalShares.toNumber(), 1_000);
+    assert.equal(card.deposited.toNumber(), 1_000);
+    assert.equal(card.shares.toNumber(), 1_000);
+    assert.equal((await getAccount(connection, vaultTokenAccount)).amount, 1_000n);
+    assert.equal((await getAccount(connection, userShareAccount)).amount, 1_000n);
+    assert.equal((await getAccount(connection, attackerShareAccount)).amount, 0n);
+  });
+
+  it("rejects zero and below-minimum deposits atomically", async () => {
+    const user = Keypair.generate();
+    await fund(user.publicKey);
+    const tokenMint = await createMint(connection, payer, payer.publicKey, null, 6);
+    const [gardenState] = PublicKey.findProgramAddressSync([Buffer.from("garden"), tokenMint.toBuffer()], program.programId);
+    const [vaultTokenAccount] = PublicKey.findProgramAddressSync([Buffer.from("garden_tokens"), tokenMint.toBuffer()], program.programId);
+    const [shareMint] = PublicKey.findProgramAddressSync([Buffer.from("share_mint"), tokenMint.toBuffer()], program.programId);
+    const [gardenerCard] = PublicKey.findProgramAddressSync([Buffer.from("gardener_card"), gardenState.toBuffer(), user.publicKey.toBuffer()], program.programId);
+
+    await program.methods.initializeGarden().accounts({ gardenState, tokenMint, vaultTokenAccount, shareMint, admin: payer.publicKey, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID, rent: anchor.web3.SYSVAR_RENT_PUBKEY }).rpc();
+    await program.methods.createGardenerCard().accounts({ gardenState, gardenerCard, user: user.publicKey, systemProgram: SystemProgram.programId }).signers([user]).rpc();
+    const userTokenAccount = await createAssociatedTokenAccount(connection, payer, tokenMint, user.publicKey);
+    const userShareAccount = await createAssociatedTokenAccount(connection, payer, shareMint, user.publicKey);
+    await mintTo(connection, payer, tokenMint, userTokenAccount, payer.publicKey, 5_000);
+
+    const deposit = (amount: number) => program.methods.deposit(new anchor.BN(amount)).accounts({ gardenState, gardenerCard, tokenMint, vaultTokenAccount, shareMint, userTokenAccount, userShareAccount, user: user.publicKey, owner: user.publicKey, tokenProgram: TOKEN_PROGRAM_ID }).signers([user]).rpc();
+    await assert.rejects(deposit(0));
+    await assert.rejects(deposit(999));
+    assert.equal((await getAccount(connection, userTokenAccount)).amount, 5_000n);
+    assert.equal((await getAccount(connection, vaultTokenAccount)).amount, 0n);
+  });
+});

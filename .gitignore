@@ -23,3 +23,6 @@ week12-13/**/node_modules/
 week14/**/node_modules/
 week14/**/dist/
 report_screenshots/
+
+# Anchor local validator state can contain generated keys and logs
+**/.anchor/

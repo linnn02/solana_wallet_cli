@@ -68,3 +68,8 @@ sequenceDiagram
 cd week9/crypto_garden/programs/crypto_garden
 cargo build-sbf
 ```
+
+
+## Интеграционная проверка в localnet
+
+Из каталога `crypto_garden` выполните `anchor test`. Команда собирает программу, запускает локальный валидатор и проверяет реальные инструкции Anchor и CPI Token Program; она не отправляет транзакции в Devnet.
