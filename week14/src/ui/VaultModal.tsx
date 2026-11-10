@@ -14,11 +14,11 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
 
   if (!isOpen) return null;
 
-  const numAmount = parseFloat(amount) || 0;
+  const numAmount = Number(amount) || 0;
 
   const handleDeposit = async () => {
     if (numAmount <= 0) return;
-    const ok = await walletData.depositBloom(numAmount);
+    const ok = await walletData.depositBloom(amount);
     if (ok) {
       questManager.recordVaultDeposit();
     }
@@ -26,7 +26,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
 
   const handleWithdraw = async () => {
     if (numAmount <= 0) return;
-    await walletData.withdrawShares(numAmount);
+    await walletData.withdrawShares(amount);
   };
 
   return (
@@ -120,23 +120,34 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
         </div>
 
         {/* Описание операции */}
-        <div className="mb-5 p-2.5 bg-[#170c21] rounded-xl border border-[#3b1f52] text-[11px] text-purple-300 flex flex-col gap-1">
-          <div className="flex justify-between">
-            <span>Комиссия протокола:</span>
-            <span className="text-white">1% (сжигается)</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Получаемый эквивалент:</span>
-            <span className="text-emerald-400 font-semibold">
-              ~{(numAmount * 0.99).toFixed(2)} {tab === "deposit" ? "SHARES" : "BLOOM"}
-            </span>
-          </div>
+        <div className="mb-5 p-2.5 bg-[#170c21] rounded-xl border border-[#3b1f52] text-[11px] text-purple-300">
+          {!walletData.connected
+            ? "Подключите Phantom или Solflare в сети Devnet."
+            : walletData.canInitialize
+            ? "Vault ещё не создан. Подключённый кошелёк станет администратором и сможет инициализировать PDA в Devnet."
+            : !walletData.isConfigured
+            ? "Vault или mint ещё не настроены в Devnet. Проверьте VITE_GARDEN_PROGRAM_ID и VITE_BLOOM_MINT."
+            : walletData.hasActivePosition
+            ? "Средства размещены в CLMM. Администратор должен закрыть позицию перед выводом."
+            : walletData.paused
+            ? "Vault приостановлен администратором."
+            : "Баланс и доли читаются из SPL token accounts и аккаунта vault в Devnet."}
         </div>
+
+        {walletData.canInitialize && (
+          <button
+            onClick={walletData.initializeVault}
+            disabled={walletData.txState === "signing" || walletData.txState === "confirming"}
+            className="w-full mb-3 py-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold rounded-xl"
+          >
+            Инициализировать vault в Devnet
+          </button>
+        )}
 
         {/* Кнопка действия */}
         <button
           onClick={tab === "deposit" ? handleDeposit : handleWithdraw}
-          disabled={walletData.txState === "signing" || walletData.txState === "confirming"}
+          disabled={!walletData.connected || !walletData.isConfigured || walletData.paused || (tab === "withdraw" && walletData.hasActivePosition) || walletData.txState === "signing" || walletData.txState === "confirming"}
           className="w-full py-3 bg-gradient-to-r from-[#8e44ad] to-[#9b59b6] border-2 border-[#bb8fce] rounded-xl font-bold text-sm text-white shadow-lg hover:brightness-110 active:scale-[0.99] transition-all disabled:opacity-50"
         >
           {walletData.txState === "signing"

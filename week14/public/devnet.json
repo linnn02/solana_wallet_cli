@@ -1,0 +1,15 @@
+{
+  "network": "devnet",
+  "programId": "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA",
+  "bloomMint": "Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s",
+  "secondMint": "GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr",
+  "poolId": "HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG",
+  "ammConfigId": "CD4aJtX11cqTCAc83nxSPkkh5JW2yjD6uwHeovjqQ1qu",
+  "observationId": "3ErdrkwKRtB3ijxivh4Q8LhhWQsAQymrdyq85gx9SgYw",
+  "tickSpacing": 60,
+  "tickLower": -540,
+  "tickUpper": 540,
+  "positionNftMint": "CgYNfyNQS4ppMnAF1TYErUWFdvSLr6ok44AaGsDKoKUW",
+  "positionNftAccount": "5ynQLQLMr2J357CWBJ14HLTu8BeggYQ7f3n14DGgqDGe",
+  "personalPosition": "FsRUaDibsQna2JYXhgyc1GLDViuJPyhTNDWPaXhebdRV"
+}

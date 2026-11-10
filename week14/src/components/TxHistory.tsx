@@ -14,29 +14,7 @@ export const TxHistory: React.FC<{
   connection: Connection;
   address: PublicKey | null;
 }> = ({ connection, address }) => {
-  const [history, setHistory] = useState<TxItem[]>([
-    {
-      signature: "5Knm9TqRzX8wP2mYv6Dk4L3n7F8a9S0d1e2f3g4h5i6j7k8l9m0n1o2p3q4r5s6t",
-      slot: 310542100,
-      blockTime: Math.floor(Date.now() / 1000) - 120,
-      status: "success",
-      type: "Депозит урожая (Deposit)",
-    },
-    {
-      signature: "3Jkl8SpQyW7vO1lXu5Cj3K2m6E7z8R9c0d1e2f3g4h5i6j7k8l9m0n1o2p3q4r5s",
-      slot: 310538900,
-      blockTime: Math.floor(Date.now() / 1000) - 640,
-      status: "success",
-      type: "Создание карточки садовода",
-    },
-    {
-      signature: "4Mno0UrSzX9wP3mYv7Dk5L4n8F9a0S1d2e3f4g5h6i7j8k9l0m1n2o3p4q5r6s7t",
-      slot: 310530120,
-      blockTime: Math.floor(Date.now() / 1000) - 1800,
-      status: "success",
-      type: "Инициализация сада (Initialize)",
-    },
-  ]);
+  const [history, setHistory] = useState<TxItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -47,18 +25,18 @@ export const TxHistory: React.FC<{
       setLoading(true);
       try {
         const sigs = await connection.getSignaturesForAddress(address, { limit: 5 });
-        if (mounted && sigs.length > 0) {
+        if (mounted) {
           const formatted: TxItem[] = sigs.map((s, idx) => ({
             signature: s.signature,
             slot: s.slot,
             blockTime: s.blockTime,
             status: s.err ? "error" : "success",
-            type: idx === 0 ? "Депозит урожая" : "Вывод долей сада",
+            type: `Транзакция Devnet ${idx + 1}`,
           }));
           setHistory(formatted);
         }
       } catch (e) {
-        console.warn("Could not fetch real tx history, using devnet mocks:", e);
+        console.warn("Could not fetch real transaction history:", e);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -83,6 +61,7 @@ export const TxHistory: React.FC<{
       </div>
 
       <div className="space-y-2.5">
+        {history.length === 0 && <p className="text-sm text-gray-400">Для этого адреса пока нет транзакций в Devnet.</p>}
         {history.map((tx) => (
           <div
             key={tx.signature}

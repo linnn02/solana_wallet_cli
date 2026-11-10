@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { questManager, QuestItem } from "../game/systems/QuestManager";
+import { questManager, Quest } from "../game/systems/QuestManager";
 import { WalletGardenState } from "../solana/useSolanaGarden";
 
 interface HudOverlayProps {
@@ -24,7 +24,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   setActiveHotbarSlot,
 }) => {
   const { connected, publicKey } = useWallet();
-  const [quests, setQuests] = useState<QuestItem[]>(questManager.quests);
+  const [quests, setQuests] = useState<Quest[]>(questManager.quests);
   const [gameTime, setGameTime] = useState("08:40");
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
   const shortAddress = publicKey
     ? `${publicKey.toBase58().slice(0, 4)}...${publicKey.toBase58().slice(-4)}`
-    : "7xK9...3vP2";
+    : "Кошелёк не подключён";
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none overflow-hidden font-sans">
@@ -87,7 +87,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   {q.completed ? "☑" : "☐"}
                 </span>
                 <span className={q.completed ? "line-through text-purple-300/60" : "text-purple-100 font-semibold"}>
-                  {q.title} ({q.progress}/{q.target})
+                  {q.title} ({q.current}/{q.target})
                 </span>
               </div>
             ))}
@@ -224,6 +224,16 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               : "⚠️"}
           </span>
           <span>{walletData.txMessage}</span>
+          {walletData.lastTxSignature && walletData.txState === "success" && (
+            <a
+              href={`https://explorer.solana.com/tx/${walletData.lastTxSignature}?cluster=devnet`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-cyan-300 underline"
+            >
+              Открыть в Explorer
+            </a>
+          )}
         </div>
       )}
     </div>
