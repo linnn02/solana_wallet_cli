@@ -58,3 +58,8 @@ $$\text{token\_amount} = \frac{\text{shares\_to\_burn} \times \text{total\_depos
    - `CryptoGardenError::ZeroShares` — ошибка при передаче 0 долей.
    - `CryptoGardenError::VaultEmpty` — ошибка при пустом пуле.
    - `CryptoGardenError::InsufficientShares` — недостаточно долей у садовода.
+
+
+## Интеграционная проверка в localnet
+
+Из каталога `crypto_garden` выполните `anchor test`. Команда собирает программу, запускает локальный валидатор и проверяет реальные инструкции Anchor и CPI Token Program; она не отправляет транзакции в Devnet.

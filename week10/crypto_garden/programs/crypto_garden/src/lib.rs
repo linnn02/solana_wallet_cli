@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount};
 
-declare_id!("8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA");
+declare_id!("F2saSNCMgYccEJMTRGBiivAiaWDpLiBfRZZGKjVVFP3w");
 
 #[program]
 pub mod crypto_garden {
