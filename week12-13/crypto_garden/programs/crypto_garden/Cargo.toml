@@ -3,6 +3,9 @@ name = "crypto_garden"
 version = "0.5.0"
 edition = "2021"
 
+[package.metadata.solana]
+tools-version = "v1.53"
+
 [lib]
 crate-type = ["cdylib", "lib"]
 name = "crypto_garden"

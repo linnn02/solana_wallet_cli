@@ -5,7 +5,7 @@ use anchor_spl::token_2022::Token2022;
 use anchor_spl::token_interface::{self, Approve, Mint, Revoke, TokenAccount};
 use raydium_clmm_cpi::{cpi, states::PoolState};
 
-use crate::{CryptoGardenError, GardenState};
+use crate::{math::validate_tick_range, CryptoGardenError, GardenState};
 
 #[derive(Accounts)]
 pub struct OpenGardenPosition<'info> {
@@ -31,12 +31,15 @@ pub struct OpenGardenPosition<'info> {
 
     #[account(
         mut,
-        token::mint = wsol_mint,
+        seeds = [b"garden_vault_second", garden_state.key().as_ref()],
+        bump,
+        token::mint = garden_state.second_mint,
         token::authority = garden_state,
     )]
-    pub vault_wsol_account: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub vault_second_account: Box<InterfaceAccount<'info, TokenAccount>>,
 
-    pub wsol_mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(address = garden_state.second_mint)]
+    pub second_mint: Box<InterfaceAccount<'info, Mint>>,
 
     // ─── Raydium CLMM Accounts ───────────────────────────────────────────
     #[account(mut)]
@@ -70,9 +73,6 @@ pub struct OpenGardenPosition<'info> {
     pub vault_0_mint: Box<InterfaceAccount<'info, Mint>>,
     pub vault_1_mint: Box<InterfaceAccount<'info, Mint>>,
 
-    /// CHECK: Validated by Raydium
-    pub tick_array_bitmap: UncheckedAccount<'info>,
-
     /// CHECK: Checked via raydium_clmm_cpi::id()
     #[account(address = raydium_clmm_cpi::id())]
     pub clmm_program: UncheckedAccount<'info>,
@@ -94,8 +94,26 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
     amount_0_max: u64,
     amount_1_max: u64,
 ) -> Result<()> {
-    require!(tick_lower_index < tick_upper_index, CryptoGardenError::InvalidTickRange);
+    require!(
+        ctx.accounts.garden_state.active_positions_count == 0,
+        CryptoGardenError::PositionAlreadyOpen
+    );
+    require!(
+        ctx.accounts.garden_state.position_nft_mint == Pubkey::default(),
+        CryptoGardenError::PositionAlreadyOpen
+    );
     require!(liquidity > 0, CryptoGardenError::ZeroAmount);
+
+    let pool = ctx.accounts.pool_state.load()?;
+    require!(
+        (pool.token_mint_0 == ctx.accounts.garden_state.harvest_mint
+            && pool.token_mint_1 == ctx.accounts.garden_state.second_mint)
+            || (pool.token_mint_1 == ctx.accounts.garden_state.harvest_mint
+                && pool.token_mint_0 == ctx.accounts.garden_state.second_mint),
+        CryptoGardenError::InvalidPoolMints
+    );
+    validate_tick_range(tick_lower_index, tick_upper_index, pool.tick_spacing)?;
+    drop(pool);
 
     let harvest_mint_key = ctx.accounts.garden_state.harvest_mint;
     let bump = ctx.accounts.garden_state.bump;
@@ -105,11 +123,11 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
     let (token_account_0, token_account_1) = if pool_mint_0 == harvest_mint_key {
         (
             ctx.accounts.vault_harvest_account.to_account_info(),
-            ctx.accounts.vault_wsol_account.to_account_info(),
+            ctx.accounts.vault_second_account.to_account_info(),
         )
     } else {
         (
-            ctx.accounts.vault_wsol_account.to_account_info(),
+            ctx.accounts.vault_second_account.to_account_info(),
             ctx.accounts.vault_harvest_account.to_account_info(),
         )
     };
@@ -137,7 +155,7 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
         CpiContext::new_with_signer(
             ctx.accounts.token_program.to_account_info(),
             Approve {
-                to: ctx.accounts.vault_wsol_account.to_account_info(),
+                to: ctx.accounts.vault_second_account.to_account_info(),
                 delegate: ctx.accounts.admin.to_account_info(),
                 authority: ctx.accounts.garden_state.to_account_info(),
             },
@@ -191,30 +209,27 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
         Some(false),
     )?;
 
-    token_interface::revoke(
-        CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
-            Revoke {
-                source: ctx.accounts.vault_harvest_account.to_account_info(),
-                authority: ctx.accounts.garden_state.to_account_info(),
-            },
-            garden_seeds,
-        ),
-    )?;
+    token_interface::revoke(CpiContext::new_with_signer(
+        ctx.accounts.token_program.to_account_info(),
+        Revoke {
+            source: ctx.accounts.vault_harvest_account.to_account_info(),
+            authority: ctx.accounts.garden_state.to_account_info(),
+        },
+        garden_seeds,
+    ))?;
 
-    token_interface::revoke(
-        CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
-            Revoke {
-                source: ctx.accounts.vault_wsol_account.to_account_info(),
-                authority: ctx.accounts.garden_state.to_account_info(),
-            },
-            garden_seeds,
-        ),
-    )?;
+    token_interface::revoke(CpiContext::new_with_signer(
+        ctx.accounts.token_program.to_account_info(),
+        Revoke {
+            source: ctx.accounts.vault_second_account.to_account_info(),
+            authority: ctx.accounts.garden_state.to_account_info(),
+        },
+        garden_seeds,
+    ))?;
 
     let garden = &mut ctx.accounts.garden_state;
     garden.active_positions_count = garden.active_positions_count.saturating_add(1);
+    garden.position_nft_mint = ctx.accounts.position_nft_mint.key();
 
     msg!(
         "Garden position opened: tick_lower={}, tick_upper={}, liquidity={}",

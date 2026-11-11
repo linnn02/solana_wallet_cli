@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Burn, Mint, MintTo, Token, TokenAccount, Transfer};
 
 pub mod instructions;
+pub mod math;
 use instructions::*;
 
 declare_id!("8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA");
@@ -17,12 +18,16 @@ pub mod crypto_garden {
         let garden = &mut ctx.accounts.garden_state;
         garden.admin = ctx.accounts.admin.key();
         garden.harvest_mint = ctx.accounts.harvest_mint.key();
+        garden.second_mint = ctx.accounts.second_mint.key();
         garden.vault_token_account = ctx.accounts.vault_token_account.key();
+        garden.second_vault_token_account = ctx.accounts.second_vault_token_account.key();
         garden.share_mint = ctx.accounts.share_mint.key();
         garden.total_deposited = 0;
         garden.total_shares = 0;
         garden.total_fees_harvested = 0;
         garden.active_positions_count = 0;
+        garden.total_second_token_fees_harvested = 0;
+        garden.position_nft_mint = Pubkey::default();
         garden.paused = false;
         garden.bump = ctx.bumps.garden_state;
 
@@ -31,6 +36,10 @@ pub mod crypto_garden {
     }
 
     pub fn create_gardener_card(ctx: Context<CreateGardenerCard>) -> Result<()> {
+        require!(
+            !ctx.accounts.garden_state.paused,
+            CryptoGardenError::GardenPaused
+        );
         let card = &mut ctx.accounts.gardener_card;
         let clock = Clock::get()?;
 
@@ -50,7 +59,10 @@ pub mod crypto_garden {
 
     pub fn close_gardener_card(ctx: Context<CloseGardenerCard>) -> Result<()> {
         let card = &ctx.accounts.gardener_card;
-        require!(card.shares == 0, CryptoGardenError::CannotCloseCardWithShares);
+        require!(
+            card.shares == 0,
+            CryptoGardenError::CannotCloseCardWithShares
+        );
         msg!("🍂 GardenerCard closed. Sol refunded to gardener.");
         Ok(())
     }
@@ -65,7 +77,10 @@ pub mod crypto_garden {
     pub fn deposit(ctx: Context<DepositHarvest>, amount: u64) -> Result<()> {
         let garden = &ctx.accounts.garden_state;
         require!(!garden.paused, CryptoGardenError::GardenPaused);
-        require!(amount >= MIN_DEPOSIT_AMOUNT, CryptoGardenError::DepositTooSmall);
+        require!(
+            amount >= MIN_DEPOSIT_AMOUNT,
+            CryptoGardenError::DepositTooSmall
+        );
 
         let fee = (amount as u128)
             .checked_mul(GARDEN_FEE_BPS as u128)
@@ -73,7 +88,9 @@ pub mod crypto_garden {
             .and_then(|v| u64::try_from(v).ok())
             .ok_or(CryptoGardenError::MathOverflow)?;
 
-        let net_deposit = amount.checked_sub(fee).ok_or(CryptoGardenError::MathOverflow)?;
+        let net_deposit = amount
+            .checked_sub(fee)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
         let shares_to_mint = if garden.total_shares == 0 || garden.total_deposited == 0 {
             net_deposit
@@ -117,14 +134,32 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden.total_deposited.checked_add(net_deposit).ok_or(CryptoGardenError::MathOverflow)?;
-        garden.total_shares = garden.total_shares.checked_add(shares_to_mint).ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_deposited = garden
+            .total_deposited
+            .checked_add(net_deposit)
+            .ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_shares = garden
+            .total_shares
+            .checked_add(shares_to_mint)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
         let card = &mut ctx.accounts.gardener_card;
-        card.shares = card.shares.checked_add(shares_to_mint).ok_or(CryptoGardenError::MathOverflow)?;
-        card.total_deposited = card.total_deposited.checked_add(amount).ok_or(CryptoGardenError::MathOverflow)?;
+        card.shares = card
+            .shares
+            .checked_add(shares_to_mint)
+            .ok_or(CryptoGardenError::MathOverflow)?;
+        card.total_deposited = card
+            .total_deposited
+            .checked_add(amount)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
-        msg!("Deposit: gross={}, fee={}, net={}, shares={}", amount, fee, net_deposit, shares_to_mint);
+        msg!(
+            "Deposit: gross={}, fee={}, net={}, shares={}",
+            amount,
+            fee,
+            net_deposit,
+            shares_to_mint
+        );
         Ok(())
     }
 
@@ -133,10 +168,20 @@ pub mod crypto_garden {
 
         let garden = &ctx.accounts.garden_state;
         require!(!garden.paused, CryptoGardenError::GardenPaused);
-        require!(garden.total_shares > 0 && garden.total_deposited > 0, CryptoGardenError::VaultEmpty);
+        require!(
+            garden.active_positions_count == 0,
+            CryptoGardenError::PositionActive
+        );
+        require!(
+            garden.total_shares > 0 && garden.total_deposited > 0,
+            CryptoGardenError::VaultEmpty
+        );
 
         let card = &ctx.accounts.gardener_card;
-        require!(card.shares >= shares_to_burn, CryptoGardenError::InsufficientShares);
+        require!(
+            card.shares >= shares_to_burn,
+            CryptoGardenError::InsufficientShares
+        );
 
         let tokens_out = (shares_to_burn as u128)
             .checked_mul(garden.total_deposited as u128)
@@ -176,14 +221,30 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden.total_deposited.checked_sub(tokens_out).ok_or(CryptoGardenError::MathOverflow)?;
-        garden.total_shares = garden.total_shares.checked_sub(shares_to_burn).ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_deposited = garden
+            .total_deposited
+            .checked_sub(tokens_out)
+            .ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_shares = garden
+            .total_shares
+            .checked_sub(shares_to_burn)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
         let card = &mut ctx.accounts.gardener_card;
-        card.shares = card.shares.checked_sub(shares_to_burn).ok_or(CryptoGardenError::MathOverflow)?;
-        card.total_harvested = card.total_harvested.checked_add(tokens_out).ok_or(CryptoGardenError::MathOverflow)?;
+        card.shares = card
+            .shares
+            .checked_sub(shares_to_burn)
+            .ok_or(CryptoGardenError::MathOverflow)?;
+        card.total_harvested = card
+            .total_harvested
+            .checked_add(tokens_out)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
-        msg!("Withdraw: burned {} shares -> received {} tokens", shares_to_burn, tokens_out);
+        msg!(
+            "Withdraw: burned {} shares -> received {} tokens",
+            shares_to_burn,
+            tokens_out
+        );
         Ok(())
     }
 
@@ -193,13 +254,22 @@ pub mod crypto_garden {
 
         let garden = &ctx.accounts.garden_state;
         require!(!garden.paused, CryptoGardenError::GardenPaused);
-        require!(garden.total_shares > 0 && garden.total_deposited > 0, CryptoGardenError::VaultEmpty);
+        require!(
+            garden.active_positions_count == 0,
+            CryptoGardenError::PositionActive
+        );
+        require!(
+            garden.total_shares > 0 && garden.total_deposited > 0,
+            CryptoGardenError::VaultEmpty
+        );
 
         let tokens_out = (shares as u128)
             .checked_mul(garden.total_deposited as u128)
             .and_then(|v| v.checked_div(garden.total_shares as u128))
             .and_then(|v| u64::try_from(v).ok())
             .ok_or(CryptoGardenError::MathOverflow)?;
+
+        require!(tokens_out > 0, CryptoGardenError::WithdrawTooSmall);
 
         token::burn(
             CpiContext::new(
@@ -231,14 +301,27 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden.total_deposited.checked_sub(tokens_out).ok_or(CryptoGardenError::MathOverflow)?;
-        garden.total_shares = garden.total_shares.checked_sub(shares).ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_deposited = garden
+            .total_deposited
+            .checked_sub(tokens_out)
+            .ok_or(CryptoGardenError::MathOverflow)?;
+        garden.total_shares = garden
+            .total_shares
+            .checked_sub(shares)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
         let card = &mut ctx.accounts.gardener_card;
         card.shares = 0;
-        card.total_harvested = card.total_harvested.checked_add(tokens_out).ok_or(CryptoGardenError::MathOverflow)?;
+        card.total_harvested = card
+            .total_harvested
+            .checked_add(tokens_out)
+            .ok_or(CryptoGardenError::MathOverflow)?;
 
-        msg!("Withdraw All: burned all {} shares -> received {} tokens", shares, tokens_out);
+        msg!(
+            "Withdraw All: burned all {} shares -> received {} tokens",
+            shares,
+            tokens_out
+        );
         Ok(())
     }
 
@@ -290,13 +373,10 @@ pub mod crypto_garden {
         )
     }
 
-    pub fn collect_garden_fees(ctx: Context<CollectFees>, fees_amount: u64) -> Result<()> {
-        let garden = &mut ctx.accounts.garden_state;
-        garden.total_fees_harvested = garden.total_fees_harvested.saturating_add(fees_amount);
-        garden.total_deposited = garden.total_deposited.saturating_add(fees_amount);
-
-        msg!("Collected garden fees: {} tokens. Total fees: {}", fees_amount, garden.total_fees_harvested);
-        Ok(())
+    pub fn collect_garden_fees<'a, 'b, 'c: 'info, 'info>(
+        ctx: Context<'a, 'b, 'c, 'info, CollectFees<'info>>,
+    ) -> Result<()> {
+        instructions::close_position::handle_collect_fees(ctx)
     }
 }
 
@@ -328,6 +408,16 @@ pub struct InitializeGarden<'info> {
     #[account(
         init,
         payer = admin,
+        token::mint = second_mint,
+        token::authority = garden_state,
+        seeds = [b"garden_vault_second", garden_state.key().as_ref()],
+        bump
+    )]
+    pub second_vault_token_account: Box<Account<'info, TokenAccount>>,
+
+    #[account(
+        init,
+        payer = admin,
         mint::decimals = 6,
         mint::authority = garden_state,
         seeds = [b"share_mint", garden_state.key().as_ref()],
@@ -336,6 +426,9 @@ pub struct InitializeGarden<'info> {
     pub share_mint: Box<Account<'info, Mint>>,
 
     pub harvest_mint: Box<Account<'info, Mint>>,
+
+    #[account(constraint = harvest_mint.key() != second_mint.key() @ CryptoGardenError::InvalidPoolMints)]
+    pub second_mint: Box<Account<'info, Mint>>,
 
     #[account(mut)]
     pub admin: Signer<'info>,
@@ -547,19 +640,6 @@ pub struct WithdrawAllHarvest<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-#[derive(Accounts)]
-pub struct CollectFees<'info> {
-    #[account(
-        mut,
-        seeds = [b"garden", garden_state.harvest_mint.as_ref()],
-        bump = garden_state.bump,
-        constraint = garden_state.admin == admin.key() @ CryptoGardenError::Unauthorized,
-    )]
-    pub garden_state: Box<Account<'info, GardenState>>,
-
-    pub admin: Signer<'info>,
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // State Accounts
 // ─────────────────────────────────────────────────────────────────────────────
@@ -576,10 +656,14 @@ pub struct GardenState {
     pub active_positions_count: u32,
     pub paused: bool,
     pub bump: u8,
+    pub second_mint: Pubkey,
+    pub second_vault_token_account: Pubkey,
+    pub total_second_token_fees_harvested: u64,
+    pub position_nft_mint: Pubkey,
 }
 
 impl GardenState {
-    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 8 + 8 + 8 + 4 + 1 + 1 + 64;
+    pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 8 + 8 + 8 + 4 + 1 + 1 + 32 + 32 + 8 + 32 + 64;
 }
 
 #[account]
@@ -631,4 +715,24 @@ pub enum CryptoGardenError {
     InvalidTickRange,
     #[msg("Превышен лимит на своп (максимум 50% от баланса хранилища)")]
     SwapExceedsLimit,
+    #[msg("Границы тиков должны соответствовать положительному tick spacing")]
+    InvalidTickSpacing,
+    #[msg("Пул Raydium должен содержать оба токена сада")]
+    InvalidPoolMints,
+    #[msg("Позиция сада уже открыта")]
+    PositionAlreadyOpen,
+    #[msg("У сада нет открытой позиции")]
+    PositionNotOpen,
+    #[msg("PDA сада не владеет NFT позиции")]
+    PositionNotOwned,
+    #[msg("Сначала закройте позицию Raydium, чтобы вывести средства")]
+    PositionActive,
+    #[msg("Swap V2 должен использовать режим base input")]
+    InvalidSwapMode,
+    #[msg("Для swap необходимо задать положительный минимум получения")]
+    MissingSlippageLimit,
+    #[msg("В CPI передан не принадлежащий саду token account")]
+    InvalidVaultAccount,
+    #[msg("Token vault аккаунты не принадлежат указанному пулу")]
+    InvalidPoolVault,
 }

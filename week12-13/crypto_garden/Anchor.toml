@@ -4,6 +4,9 @@
 resolution = true
 skip-lint = false
 
+[programs.localnet]
+crypto_garden = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA"
+
 [programs.devnet]
 crypto_garden = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA"
 
@@ -11,8 +14,8 @@ crypto_garden = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA"
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
-test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/**/*.ts"
+test = "npm run test"

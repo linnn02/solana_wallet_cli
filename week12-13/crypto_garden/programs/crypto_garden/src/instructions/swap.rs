@@ -8,7 +8,7 @@ use raydium_clmm_cpi::{
     states::{ObservationState, PoolState},
 };
 
-use crate::{CryptoGardenError, GardenState};
+use crate::{math::validate_swap_limit, CryptoGardenError, GardenState};
 
 #[derive(Accounts)]
 pub struct SwapGardenTokens<'info> {
@@ -34,19 +34,23 @@ pub struct SwapGardenTokens<'info> {
 
     #[account(
         mut,
-        token::mint = wsol_mint,
+        seeds = [b"garden_vault_second", garden_state.key().as_ref()],
+        bump,
+        token::mint = garden_state.second_mint,
         token::authority = garden_state,
     )]
-    pub vault_wsol_account: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub vault_second_account: Box<InterfaceAccount<'info, TokenAccount>>,
 
-    pub wsol_mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(address = garden_state.second_mint)]
+    pub second_mint: Box<InterfaceAccount<'info, Mint>>,
 
     // ─── Raydium CLMM Swap Accounts ───────────────────────────────────────
     #[account(mut)]
     pub pool_state: AccountLoader<'info, PoolState>,
 
     /// CHECK: Checked by Raydium
-    pub amm_config: UncheckedAccount<'info>,
+    #[account(address = pool_state.load()?.amm_config)]
+    pub amm_config: Box<Account<'info, raydium_clmm_cpi::states::AmmConfig>>,
 
     #[account(mut)]
     pub input_token_account: Box<InterfaceAccount<'info, TokenAccount>>,
@@ -60,7 +64,7 @@ pub struct SwapGardenTokens<'info> {
     #[account(mut)]
     pub output_vault: Box<InterfaceAccount<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(mut, address = pool_state.load()?.observation_key)]
     pub observation_state: AccountLoader<'info, ObservationState>,
 
     pub input_vault_mint: Box<InterfaceAccount<'info, Mint>>,
@@ -82,15 +86,59 @@ pub fn handle_swap_garden_tokens<'a, 'b, 'c: 'info, 'info>(
     sqrt_price_limit_x64: u128,
     is_base_input: bool,
 ) -> Result<()> {
-    require!(amount_in > 0, CryptoGardenError::ZeroAmount);
-
-    // Практическое задание: лимит на своп не более 50% от текущего баланса хранилища
-    let vault_balance = ctx.accounts.vault_harvest_account.amount;
-    let max_swap_allowed = vault_balance / 2;
+    require!(is_base_input, CryptoGardenError::InvalidSwapMode);
     require!(
-        amount_in <= max_swap_allowed,
-        CryptoGardenError::SwapExceedsLimit
+        other_amount_threshold > 0,
+        CryptoGardenError::MissingSlippageLimit
     );
+    let input_key = ctx.accounts.input_token_account.key();
+    let output_key = ctx.accounts.output_token_account.key();
+    let (input_balance, expected_output_mint) =
+        if input_key == ctx.accounts.vault_harvest_account.key() {
+            (
+                ctx.accounts.vault_harvest_account.amount,
+                ctx.accounts.second_mint.key(),
+            )
+        } else if input_key == ctx.accounts.vault_second_account.key() {
+            (
+                ctx.accounts.vault_second_account.amount,
+                ctx.accounts.garden_state.harvest_mint,
+            )
+        } else {
+            return err!(CryptoGardenError::InvalidVaultAccount);
+        };
+    require!(
+        output_key != input_key
+            && ctx.accounts.output_token_account.owner == ctx.accounts.garden_state.key()
+            && ctx.accounts.output_token_account.mint == expected_output_mint,
+        CryptoGardenError::InvalidVaultAccount
+    );
+    validate_swap_limit(input_balance, amount_in)?;
+
+    let pool = ctx.accounts.pool_state.load()?;
+    require!(
+        (pool.token_mint_0 == ctx.accounts.garden_state.harvest_mint
+            && pool.token_mint_1 == ctx.accounts.garden_state.second_mint)
+            || (pool.token_mint_1 == ctx.accounts.garden_state.harvest_mint
+                && pool.token_mint_0 == ctx.accounts.garden_state.second_mint),
+        CryptoGardenError::InvalidPoolMints
+    );
+    let expected_input_vault = if ctx.accounts.input_token_account.mint == pool.token_mint_0 {
+        pool.token_vault_0
+    } else {
+        pool.token_vault_1
+    };
+    let expected_output_vault = if ctx.accounts.output_token_account.mint == pool.token_mint_0 {
+        pool.token_vault_0
+    } else {
+        pool.token_vault_1
+    };
+    require!(
+        ctx.accounts.input_vault.key() == expected_input_vault
+            && ctx.accounts.output_vault.key() == expected_output_vault,
+        CryptoGardenError::InvalidPoolVault
+    );
+    drop(pool);
 
     let harvest_mint_key = ctx.accounts.garden_state.harvest_mint;
     let bump = ctx.accounts.garden_state.bump;
