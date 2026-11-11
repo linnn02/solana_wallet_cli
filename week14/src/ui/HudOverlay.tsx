@@ -97,6 +97,17 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* ─── 2. Верхний правый угол: Devnet статус, Кошелек и Балансы ─────── */}
       <div className="absolute top-5 right-5 flex items-center gap-3 pointer-events-auto">
+        {walletData.isAdmin && walletData.isConfigured && (
+          <button
+            type="button"
+            onClick={() => void walletData.setVaultPaused(!walletData.paused)}
+            disabled={walletData.txState === "signing" || walletData.txState === "confirming"}
+            className="rounded-2xl border-2 border-amber-500/50 bg-[#241a16]/95 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg hover:border-amber-300 disabled:opacity-50"
+          >
+            {walletData.paused ? "Возобновить vault" : "Пауза vault"}
+          </button>
+        )}
+
         {/* Статус сети Devnet */}
         <div className="flex items-center gap-2 px-4 py-2 bg-[#171022]/95 border-2 border-[#54356e] rounded-2xl text-sm font-bold text-emerald-400 shadow-lg">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />

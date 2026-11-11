@@ -18,6 +18,7 @@ import { decodeGardenState, decodeGardenerCard } from "./garden-state.mjs";
 import { parseTokenAmount } from "./amounts.mjs";
 import { encodeInstructionData } from "./instruction-data.mjs";
 import { readDeploymentConfig } from "./deployment-config.mjs";
+import { createSetPausedInstruction } from "./garden-instructions.mjs";
 
 const DEFAULT_PROGRAM_ID = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA";
 export const PROGRAM_ID = new PublicKey(import.meta.env.VITE_GARDEN_PROGRAM_ID || DEFAULT_PROGRAM_ID);
@@ -55,6 +56,7 @@ export interface WalletGardenState {
   refresh: () => Promise<void>;
   canInitialize: boolean;
   initializeVault: () => Promise<boolean>;
+  setVaultPaused: (paused: boolean) => Promise<boolean>;
 }
 
 type GardenAddresses = {
@@ -403,6 +405,23 @@ export function useSolanaGarden(): WalletGardenState {
     }
   }, [bloomMint, connected, connection, programId, publicKey, secondMint, sendAndConfirm]);
 
+  const setVaultPaused = useCallback(async (nextPaused: boolean): Promise<boolean> => {
+    if (!connected || !publicKey || !bloomMint || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Только администратор настроенного vault может менять режим паузы.");
+      return false;
+    }
+    const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint!);
+    const instruction = createSetPausedInstruction({
+      programId,
+      gardenState: addresses.garden,
+      admin: publicKey,
+      paused: nextPaused,
+    });
+    const transaction = new Transaction().add(instruction);
+    return sendAndConfirm(transaction, nextPaused ? "Vault приостановлен в Devnet." : "Vault возобновлён в Devnet.");
+  }, [bloomMint, connected, isAdmin, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
+
   const addHarvestedBloom = useCallback((_amount: number) => {
     // Phaser harvest inventory is local game state; it does not change SPL balances.
   }, []);
@@ -430,5 +449,6 @@ export function useSolanaGarden(): WalletGardenState {
     refresh,
     canInitialize: connected && !!bloomMint && !!secondMint && !isConfigured,
     initializeVault,
+    setVaultPaused,
   };
 }
