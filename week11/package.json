@@ -1,0 +1,21 @@
+{
+  "name": "crypto-garden-week11",
+  "version": "0.1.0",
+  "description": "CryptoGarden Week 11: Raydium CLMM Pool & Token Creation",
+  "scripts": {
+    "create-tokens": "ts-node scripts/create-tokens.ts",
+    "create-pool": "ts-node scripts/create-clmm-pool.ts",
+    "check-pool": "ts-node scripts/check-pool.ts"
+  },
+  "dependencies": {
+    "@raydium-io/raydium-sdk-v2": "^0.1.95-alpha",
+    "@solana/spl-token": "^0.4.8",
+    "@solana/web3.js": "^1.95.3",
+    "decimal.js": "^10.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.9",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.2"
+  }
+}
