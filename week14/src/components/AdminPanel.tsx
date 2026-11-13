@@ -6,9 +6,12 @@ interface AdminPanelProps {
   isPaused: boolean;
   totalFees: number;
   activePositions: number;
+  demoMode: boolean;
   onTogglePause: () => void;
   onCollectFees: () => void;
   onRebalanceCLMM: () => void;
+  onOpenPosition: () => void;
+  onClosePosition: () => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -16,9 +19,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   isPaused,
   totalFees,
   activePositions,
+  demoMode,
   onTogglePause,
   onCollectFees,
   onRebalanceCLMM,
+  onOpenPosition,
+  onClosePosition,
 }) => {
   const [loading, setLoading] = useState(false);
 
@@ -67,12 +73,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <span className="text-[11px] text-gray-400">Статус контракта:</span>
           <div className="text-sm font-semibold text-gray-200 mt-1 flex items-center gap-1.5">
             <Activity className="w-4 h-4 text-emerald-400" />
-            Devnet 100% OK
+            {demoMode ? "Локальная симуляция" : "Devnet"}
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">
+        {demoMode && (
+          <p className="w-full rounded-lg border border-amber-500/40 bg-amber-950/30 p-2 text-xs text-amber-200">
+            Демо режим: кнопки меняют только локальное состояние интерфейса. Они не отправляют Solana-транзакции.
+          </p>
+        )}
+        <button
+          onClick={() => handleAction(onOpenPosition)}
+          disabled={loading || activePositions > 0}
+          className="flex-1 min-w-[140px] py-2 px-3 bg-emerald-950/60 text-emerald-200 border border-emerald-500/40 text-xs font-bold rounded-xl disabled:opacity-40"
+        >
+          Открыть позицию
+        </button>
+        <button
+          onClick={() => handleAction(onClosePosition)}
+          disabled={loading || activePositions === 0}
+          className="flex-1 min-w-[140px] py-2 px-3 bg-rose-950/60 text-rose-200 border border-rose-500/40 text-xs font-bold rounded-xl disabled:opacity-40"
+        >
+          Закрыть позицию
+        </button>
         <button
           onClick={() => handleAction(onTogglePause)}
           disabled={loading}

@@ -14,6 +14,7 @@ import { VaultModal } from "./ui/VaultModal";
 import { SwapModal } from "./ui/SwapModal";
 import { InventoryModal } from "./ui/InventoryModal";
 import { MapModal } from "./ui/MapModal";
+import { AdminPanel } from "./components/AdminPanel";
 import { useSolanaGarden } from "./solana/useSolanaGarden";
 
 function GardenGameApp() {
@@ -24,6 +25,7 @@ function GardenGameApp() {
   const [isSwapOpen, setIsSwapOpen] = useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [activeHotbarSlot, setActiveHotbarSlot] = useState(2); // по умолчанию семена
 
   const walletDataRef = React.useRef(walletData);
@@ -51,6 +53,7 @@ function GardenGameApp() {
         setIsSwapOpen(false);
         setIsInventoryOpen(false);
         setIsMapOpen(false);
+        setIsAdminOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -69,6 +72,7 @@ function GardenGameApp() {
         onOpenSwap={() => setIsSwapOpen(true)}
         onOpenInventory={() => setIsInventoryOpen(true)}
         onOpenMap={() => setIsMapOpen(true)}
+        onOpenAdmin={() => setIsAdminOpen(true)}
         activeHotbarSlot={activeHotbarSlot}
         setActiveHotbarSlot={setActiveHotbarSlot}
       />
@@ -95,6 +99,27 @@ function GardenGameApp() {
         isOpen={isMapOpen}
         onClose={() => setIsMapOpen(false)}
       />
+
+      {isAdminOpen && walletData.isAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl">
+            <button onClick={() => setIsAdminOpen(false)} className="mb-2 rounded-lg border border-amber-400/50 bg-[#241a16] px-4 py-2 text-sm font-bold text-amber-200">Закрыть управление</button>
+            <AdminPanel
+              isAdmin={walletData.isAdmin}
+              isPaused={walletData.paused}
+              totalFees={walletData.totalFeesHarvested}
+              activePositions={walletData.hasActivePosition ? 1 : 0}
+              demoMode={walletData.demoMode}
+              onTogglePause={() => void walletData.setVaultPaused(!walletData.paused)}
+              onCollectFees={() => void walletData.collectFees()}
+              onRebalanceCLMM={() => void walletData.rebalancePosition()}
+              onOpenPosition={() => void walletData.openPosition()}
+              onClosePosition={() => void walletData.closePosition()}
+            />
+            {walletData.txMessage && <p role="status" className="mt-2 rounded-xl bg-[#161616] p-3 text-sm text-white">{walletData.txMessage}</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
