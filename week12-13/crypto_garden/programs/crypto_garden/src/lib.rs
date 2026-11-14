@@ -725,6 +725,8 @@ pub enum CryptoGardenError {
     PositionNotOpen,
     #[msg("PDA сада не владеет NFT позиции")]
     PositionNotOwned,
+    #[msg("Передан неверный protocol position PDA Raydium")]
+    InvalidPosition,
     #[msg("Сначала закройте позицию Raydium, чтобы вывести средства")]
     PositionActive,
     #[msg("Swap V2 должен использовать режим base input")]

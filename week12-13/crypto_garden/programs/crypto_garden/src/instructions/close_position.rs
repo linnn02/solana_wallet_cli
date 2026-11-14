@@ -70,6 +70,10 @@ pub struct CloseGardenPosition<'info> {
     )]
     pub personal_position: Box<Account<'info, PersonalPositionState>>,
 
+    /// CHECK: Validated against the position's pool and tick range below.
+    #[account(mut)]
+    pub protocol_position: UncheckedAccount<'info>,
+
     #[account(mut)]
     pub token_vault_0: Box<InterfaceAccount<'info, TokenAccount>>,
 
@@ -155,6 +159,10 @@ pub struct CollectFees<'info> {
     )]
     pub personal_position: Box<Account<'info, PersonalPositionState>>,
 
+    /// CHECK: Validated against the position's pool and tick range below.
+    #[account(mut)]
+    pub protocol_position: UncheckedAccount<'info>,
+
     #[account(mut)]
     pub token_vault_0: Box<InterfaceAccount<'info, TokenAccount>>,
 
@@ -185,6 +193,12 @@ pub struct CollectFees<'info> {
 pub fn handle_collect_fees<'a, 'b, 'c: 'info, 'info>(
     ctx: Context<'a, 'b, 'c, 'info, CollectFees<'info>>,
 ) -> Result<()> {
+    validate_protocol_position(
+        ctx.accounts.protocol_position.key(),
+        ctx.accounts.pool_state.key(),
+        ctx.accounts.personal_position.tick_lower_index,
+        ctx.accounts.personal_position.tick_upper_index,
+    )?;
     validate_pool_mints(
         &ctx.accounts.pool_state,
         ctx.accounts.garden_state.harvest_mint,
@@ -201,6 +215,7 @@ pub fn handle_collect_fees<'a, 'b, 'c: 'info, 'info>(
         ctx.accounts.garden_state.to_account_info(),
         ctx.accounts.position_nft_account.to_account_info(),
         ctx.accounts.personal_position.to_account_info(),
+        ctx.accounts.protocol_position.to_account_info(),
         ctx.accounts.pool_state.to_account_info(),
         ctx.accounts.token_vault_0.to_account_info(),
         ctx.accounts.token_vault_1.to_account_info(),
@@ -263,6 +278,12 @@ pub fn handle_close_position<'a, 'b, 'c: 'info, 'info>(
     amount_0_min: u64,
     amount_1_min: u64,
 ) -> Result<()> {
+    validate_protocol_position(
+        ctx.accounts.protocol_position.key(),
+        ctx.accounts.pool_state.key(),
+        ctx.accounts.personal_position.tick_lower_index,
+        ctx.accounts.personal_position.tick_upper_index,
+    )?;
     validate_pool_mints(
         &ctx.accounts.pool_state,
         ctx.accounts.garden_state.harvest_mint,
@@ -282,6 +303,7 @@ pub fn handle_close_position<'a, 'b, 'c: 'info, 'info>(
         ctx.accounts.garden_state.to_account_info(),
         ctx.accounts.position_nft_account.to_account_info(),
         ctx.accounts.personal_position.to_account_info(),
+        ctx.accounts.protocol_position.to_account_info(),
         ctx.accounts.pool_state.to_account_info(),
         ctx.accounts.token_vault_0.to_account_info(),
         ctx.accounts.token_vault_1.to_account_info(),
@@ -339,6 +361,7 @@ pub fn handle_close_position<'a, 'b, 'c: 'info, 'info>(
             ctx.accounts.garden_state.to_account_info(),
             ctx.accounts.position_nft_account.to_account_info(),
             ctx.accounts.personal_position.to_account_info(),
+            ctx.accounts.protocol_position.to_account_info(),
             ctx.accounts.pool_state.to_account_info(),
             ctx.accounts.token_vault_0.to_account_info(),
             ctx.accounts.token_vault_1.to_account_info(),
@@ -386,6 +409,7 @@ fn invoke_decrease_liquidity<'info>(
     garden_state: AccountInfo<'info>,
     position_nft_account: AccountInfo<'info>,
     personal_position: AccountInfo<'info>,
+    protocol_position: AccountInfo<'info>,
     pool_state: AccountInfo<'info>,
     token_vault_0: AccountInfo<'info>,
     token_vault_1: AccountInfo<'info>,
@@ -416,7 +440,7 @@ fn invoke_decrease_liquidity<'info>(
         nft_account: position_nft_account,
         personal_position: personal_position.clone(),
         pool_state,
-        protocol_position: personal_position,
+        protocol_position,
         token_vault_0,
         token_vault_1,
         tick_array_lower,
@@ -432,6 +456,31 @@ fn invoke_decrease_liquidity<'info>(
     let cpi_ctx = CpiContext::new_with_signer(clmm_program, accounts, signer_seeds)
         .with_remaining_accounts(remaining_accounts);
     cpi::decrease_liquidity_v2(cpi_ctx, liquidity, amount_0_min, amount_1_min)
+}
+
+fn validate_protocol_position(
+    protocol_position: Pubkey,
+    pool: Pubkey,
+    tick_lower_index: i32,
+    tick_upper_index: i32,
+) -> Result<()> {
+    let lower_tick_bytes = tick_lower_index.to_le_bytes();
+    let upper_tick_bytes = tick_upper_index.to_le_bytes();
+    let (expected, _) = Pubkey::find_program_address(
+        &[
+            b"position",
+            pool.as_ref(),
+            &lower_tick_bytes,
+            &upper_tick_bytes,
+        ],
+        &raydium_clmm_cpi::id(),
+    );
+    require_keys_eq!(
+        protocol_position,
+        expected,
+        CryptoGardenError::InvalidPosition
+    );
+    Ok(())
 }
 
 fn validate_pool_mints(

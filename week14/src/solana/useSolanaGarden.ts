@@ -277,27 +277,8 @@ export function useSolanaGarden(): WalletGardenState {
   }, [connected, connection, publicKey, refresh, sendTransaction]);
 
   const requestAirdrop = useCallback(async () => {
-    if (!publicKey) {
-      setTxState("error");
-      setTxMessage("Сначала подключите кошелёк.");
-      return;
-    }
-    try {
-      setTxState("confirming");
-      setTxMessage("Запрос Devnet airdrop отправлен.");
-      const signature = await connection.requestAirdrop(publicKey, LAMPORTS_PER_SOL);
-      const latest = await connection.getLatestBlockhash("confirmed");
-      const result = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
-      if (result.value.err) throw new Error("Airdrop транзакция отклонена.");
-      setLastTxSignature(signature);
-      setTxState("success");
-      setTxMessage("Получен 1 Devnet SOL.");
-      await refresh();
-    } catch (error) {
-      setTxState("error");
-      setTxMessage(error instanceof Error ? error.message : "Devnet airdrop не выполнен.");
-    }
-  }, [connection, publicKey, refresh]);
+    window.open("https://faucet.solana.com/", "_blank", "noopener,noreferrer");
+  }, []);
 
   const depositBloom = useCallback(async (amount: string): Promise<boolean> => {
     const addresses = publicKey && bloomMint && secondMint ? deriveAddresses(publicKey, programId, bloomMint, secondMint) : null;

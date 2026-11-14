@@ -11,16 +11,6 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
   const [amount, setAmount] = useState("10");
   if (!isOpen) return null;
 
-  const message = !walletData.programDeployed
-    ? walletData.setupMessage ?? "Vault-программа не задеплоена в Devnet."
-    : !walletData.connected
-    ? "Подключите кошелёк администратора в сети Devnet."
-    : !walletData.isConfigured
-    ? "Сначала настройте и разверните vault и Raydium CLMM pool в Devnet."
-    : !walletData.isAdmin
-    ? "Менять токены через пул может только администратор vault."
-    : "Для обмена нужны проверенные адреса CLMM pool и все его PDA аккаунты.";
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-sans select-none">
       <div className="relative w-full max-w-md bg-[#251733] border-4 border-[#528aae] rounded-2xl p-6 text-white shadow-2xl">
@@ -36,7 +26,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
         <p className="mb-4 p-3 bg-[#142330] border border-[#2b4b66] rounded-xl text-sm text-cyan-100">
           Этот экран управляет средствами Vault через CLMM. Личные SOL и BLOOM не меняются.
         </p>
-        <p className="mb-5 text-xs text-cyan-300">{message}</p>
+        {walletData.txMessage && <p className="mb-5 text-xs text-cyan-300" role="status">{walletData.txMessage}</p>}
         {walletData.isConfigured && walletData.isAdmin && (
           <div className="space-y-3 mb-5">
             <label className="block text-xs text-cyan-200">
@@ -44,7 +34,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
               <input type="number" min="0" max={walletData.tvl} value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-[#528aae] bg-[#142330] p-2 text-white" />
             </label>
             <p className="text-xs text-cyan-300">Min-out (1% slippage): {(Math.max(0, Number(amount) || 0) * 0.99).toFixed(2)} SOLBERRY</p>
-            <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={!walletData.isAdmin || (Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Смоделировать swap</button>
+            <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={!walletData.isAdmin || (Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять</button>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>
               <button onClick={() => void walletData.closePosition()} disabled={!walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-amber-500/60 p-2 text-xs text-amber-200 disabled:opacity-40">Закрыть позицию</button>

@@ -121,17 +121,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
 
         {/* Описание операции */}
         <div className="mb-5 p-2.5 bg-[#170c21] rounded-xl border border-[#3b1f52] text-[11px] text-purple-300">
-          {!walletData.connected
-            ? "Подключите Phantom или Solflare в сети Devnet."
-            : walletData.canInitialize
-            ? "Vault ещё не создан. Подключённый кошелёк станет администратором и сможет инициализировать PDA в Devnet."
-            : !walletData.isConfigured
-            ? walletData.setupMessage ?? "Vault ещё не настроен в Devnet."
-            : walletData.hasActivePosition
-            ? "Средства размещены в CLMM. Администратор должен закрыть позицию перед выводом."
-            : walletData.paused
-            ? "Vault приостановлен администратором."
-            : "Баланс и доли читаются из SPL token accounts и аккаунта vault в Devnet."}
+          Внесите BLOOM в Vault и получите доли Share пропорционально общей стоимости хранилища.
         </div>
 
         {walletData.canInitialize && (

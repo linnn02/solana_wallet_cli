@@ -56,6 +56,10 @@ pub struct OpenGardenPosition<'info> {
     #[account(mut)]
     pub personal_position: UncheckedAccount<'info>,
 
+    /// CHECK: Protocol position PDA is derived from the pool and tick range.
+    #[account(mut)]
+    pub protocol_position: UncheckedAccount<'info>,
+
     /// CHECK: Validated by Raydium
     #[account(mut)]
     pub tick_array_lower: UncheckedAccount<'info>,
@@ -103,6 +107,22 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
         CryptoGardenError::PositionAlreadyOpen
     );
     require!(liquidity > 0, CryptoGardenError::ZeroAmount);
+    let lower_tick_bytes = tick_lower_index.to_le_bytes();
+    let upper_tick_bytes = tick_upper_index.to_le_bytes();
+    let (expected_protocol_position, _) = Pubkey::find_program_address(
+        &[
+            b"position",
+            ctx.accounts.pool_state.key().as_ref(),
+            &lower_tick_bytes,
+            &upper_tick_bytes,
+        ],
+        &raydium_clmm_cpi::id(),
+    );
+    require_keys_eq!(
+        ctx.accounts.protocol_position.key(),
+        expected_protocol_position,
+        CryptoGardenError::InvalidPosition
+    );
 
     let pool = ctx.accounts.pool_state.load()?;
     require!(
@@ -172,7 +192,7 @@ pub fn handle_open_position<'a, 'b, 'c: 'info, 'info>(
         position_nft_mint: ctx.accounts.position_nft_mint.to_account_info(),
         position_nft_account: ctx.accounts.position_nft_account.to_account_info(),
         pool_state: ctx.accounts.pool_state.to_account_info(),
-        protocol_position: ctx.accounts.personal_position.to_account_info(),
+        protocol_position: ctx.accounts.protocol_position.to_account_info(),
         tick_array_lower: ctx.accounts.tick_array_lower.to_account_info(),
         tick_array_upper: ctx.accounts.tick_array_upper.to_account_info(),
         personal_position: ctx.accounts.personal_position.to_account_info(),
