@@ -7,7 +7,7 @@ const sourcePath = path.resolve(root, '../week11/deployments/devnet.json');
 const targetPath = path.join(root, 'public/devnet.json');
 const fallback = {
   network: 'devnet',
-  programId: process.env.VITE_GARDEN_PROGRAM_ID || '8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA',
+  programId: process.env.VITE_GARDEN_PROGRAM_ID || '7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE',
   bloomMint: process.env.VITE_BLOOM_MINT || null,
   secondMint: process.env.VITE_SECOND_MINT || null,
   poolId: null,

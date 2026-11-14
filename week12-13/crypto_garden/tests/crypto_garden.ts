@@ -19,7 +19,7 @@ import * as path from "path";
 
 const provider = anchor.AnchorProvider.env();
 anchor.setProvider(provider);
-const idlPath = path.join(__dirname, "../target/idl/crypto_garden.json");
+const idlPath = path.join(process.cwd(), "target/idl/crypto_garden.json");
 const idl = JSON.parse(fs.readFileSync(idlPath, "utf8"));
 const program = new anchor.Program(idl, provider) as any;
 const payer = (provider.wallet as anchor.Wallet & { payer: Keypair }).payer;
@@ -78,13 +78,6 @@ describe("CryptoGarden Devnet CPI and position invariants (local validator)", ()
       harvestMint,
       user.publicKey,
     );
-    const shareAccount = await getOrCreateAssociatedTokenAccount(
-      provider.connection,
-      payer,
-      shareMint,
-      user.publicKey,
-      true,
-    );
     await mintTo(provider.connection, payer, harvestMint, harvestAccount.address, payer, 100_000);
 
     await program.methods.initializeGarden().accounts({
@@ -99,6 +92,14 @@ describe("CryptoGarden Devnet CPI and position invariants (local validator)", ()
       systemProgram: SystemProgram.programId,
       rent: SYSVAR_RENT_PUBKEY,
     }).rpc();
+
+    const shareAccount = await getOrCreateAssociatedTokenAccount(
+      provider.connection,
+      payer,
+      shareMint,
+      user.publicKey,
+      true,
+    );
 
     await program.methods.createGardenerCard().accounts({
       gardenerCard,
@@ -253,6 +254,7 @@ describe("CryptoGarden Devnet CPI and position invariants (local validator)", ()
     );
     await mintTo(provider.connection, payer, harvestMint, harvestAccount.address, payer, 10_000);
 
+    await program.methods.setPaused(true).accounts({ gardenState, admin }).rpc();
     await expectFailure(
       program.methods.deposit(bn(1_000)).accounts({
         gardenState,

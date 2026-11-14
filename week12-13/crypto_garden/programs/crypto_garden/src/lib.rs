@@ -5,7 +5,7 @@ pub mod instructions;
 pub mod math;
 use instructions::*;
 
-declare_id!("8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA");
+declare_id!("7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE");
 
 pub const MIN_DEPOSIT_AMOUNT: u64 = 100;
 pub const GARDEN_FEE_BPS: u64 = 100; // 1% (100 / 10000)
@@ -480,7 +480,7 @@ pub struct SetPaused<'info> {
         mut,
         seeds = [b"garden", garden_state.harvest_mint.as_ref()],
         bump = garden_state.bump,
-        has_one = admin,
+        constraint = garden_state.admin == admin.key() @ CryptoGardenError::Unauthorized,
     )]
     pub garden_state: Box<Account<'info, GardenState>>,
 

@@ -4,11 +4,11 @@
 resolution = true
 skip-lint = false
 
-[programs.localnet]
-crypto_garden = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA"
-
 [programs.devnet]
-crypto_garden = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA"
+crypto_garden = "7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE"
+
+[programs.localnet]
+crypto_garden = "7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE"
 
 [registry]
 url = "https://api.apr.dev"
