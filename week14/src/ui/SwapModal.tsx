@@ -11,9 +11,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
   const [amount, setAmount] = useState("10");
   if (!isOpen) return null;
 
-  const message = walletData.demoMode
-    ? "ДЕМО РЕЖИМ: обмен и управление позицией изменяют только локальную симуляцию."
-    : !walletData.programDeployed
+  const message = !walletData.programDeployed
     ? walletData.setupMessage ?? "Vault-программа не задеплоена в Devnet."
     : !walletData.connected
     ? "Подключите кошелёк администратора в сети Devnet."
@@ -33,13 +31,13 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
         >×</button>
         <div className="mb-4 pb-3 border-b border-[#314a61]">
           <h2 className="text-lg font-bold text-cyan-100">Обмен vault через Raydium</h2>
-          <p className="text-xs text-cyan-300">{walletData.demoMode ? "DEMO · симуляция без транзакций" : "Devnet · только администратор · slippage limit обязателен"}</p>
+        <p className="text-xs text-cyan-300">Devnet · только администратор · slippage limit обязателен</p>
         </div>
         <p className="mb-4 p-3 bg-[#142330] border border-[#2b4b66] rounded-xl text-sm text-cyan-100">
-          Этот экран управляет средствами Vault через CLMM. {walletData.demoMode ? "Все цифры ниже демонстрационные." : "Личные SOL и BLOOM не меняются."}
+          Этот экран управляет средствами Vault через CLMM. Личные SOL и BLOOM не меняются.
         </p>
         <p className="mb-5 text-xs text-cyan-300">{message}</p>
-        {walletData.demoMode && (
+        {walletData.isConfigured && walletData.isAdmin && (
           <div className="space-y-3 mb-5">
             <label className="block text-xs text-cyan-200">
               Swap BLOOM → SOLBERRY · доступно {walletData.tvl.toFixed(2)} BLOOM

@@ -121,9 +121,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
 
         {/* Описание операции */}
         <div className="mb-5 p-2.5 bg-[#170c21] rounded-xl border border-[#3b1f52] text-[11px] text-purple-300">
-          {walletData.demoMode
-            ? "ДЕМО РЕЖИМ: балансы и операции симулируются локально. Ничего не отправляется в Solana Devnet."
-            : !walletData.connected
+          {!walletData.connected
             ? "Подключите Phantom или Solflare в сети Devnet."
             : walletData.canInitialize
             ? "Vault ещё не создан. Подключённый кошелёк станет администратором и сможет инициализировать PDA в Devnet."
@@ -161,14 +159,14 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
             : "Забрать токены"}
         </button>
 
-        {/* Дополнительный запрос тестового SOL или локальная демо-симуляция */}
+        {/* Запрос тестовых SOL для комиссии Devnet */}
         <div className="mt-3 pt-3 border-t border-[#44275c] flex justify-between items-center text-[11px] text-purple-300">
           <span>Нужны SOL для комиссий?</span>
           <button
             onClick={walletData.requestAirdrop}
             className="text-amber-400 hover:underline font-semibold"
           >
-            {walletData.demoMode ? "+ Демо: добавить 1 SOL" : "+ Запросить 1 SOL (Devnet)"}
+            + Запросить 1 SOL (Devnet)
           </button>
         </div>
       </div>

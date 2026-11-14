@@ -20,8 +20,7 @@ import { encodeInstructionData } from "./instruction-data.mjs";
 import { readDeploymentConfig } from "./deployment-config.mjs";
 import { createSetPausedInstruction } from "./garden-instructions.mjs";
 
-const DEFAULT_PROGRAM_ID = "8K3c4xy3q98QMtRAB6xdCWQppj6sS6XGp7NLqrUVRQpA";
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+const DEFAULT_PROGRAM_ID = "7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE";
 export const PROGRAM_ID = new PublicKey(import.meta.env.VITE_GARDEN_PROGRAM_ID || DEFAULT_PROGRAM_ID);
 const ENV_BLOOM_MINT = import.meta.env.VITE_BLOOM_MINT ? new PublicKey(import.meta.env.VITE_BLOOM_MINT) : null;
 const ENV_SECOND_MINT = import.meta.env.VITE_SECOND_MINT ? new PublicKey(import.meta.env.VITE_SECOND_MINT) : null;
@@ -46,7 +45,6 @@ export interface WalletGardenState {
   paused: boolean;
   isAdmin: boolean;
   hasActivePosition: boolean;
-  demoMode: boolean;
   programDeployed: boolean;
   setupMessage: string | null;
   totalFeesHarvested: number;
@@ -100,15 +98,15 @@ export function useSolanaGarden(): WalletGardenState {
   const [programId, setProgramId] = useState(PROGRAM_ID);
   const [bloomMint, setBloomMint] = useState<PublicKey | null>(ENV_BLOOM_MINT);
   const [secondMint, setSecondMint] = useState<PublicKey | null>(ENV_SECOND_MINT);
-  const [solBalance, setSolBalance] = useState(DEMO_MODE ? 5 : 0);
-  const [bloomBalance, setBloomBalance] = useState(DEMO_MODE ? 500 : 0);
+  const [solBalance, setSolBalance] = useState(0);
+  const [bloomBalance, setBloomBalance] = useState(0);
   const [sharesBalance, setSharesBalance] = useState(0);
   const [tvl, setTvl] = useState(0);
   const [totalShares, setTotalShares] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(DEMO_MODE);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [hasActivePosition, setHasActivePosition] = useState(false);
-  const [isConfigured, setIsConfigured] = useState(DEMO_MODE);
+  const [isConfigured, setIsConfigured] = useState(false);
   const [programDeployed, setProgramDeployed] = useState(false);
   const [setupMessage, setSetupMessage] = useState<string | null>(null);
   const [totalFeesHarvested, setTotalFeesHarvested] = useState(0);
@@ -136,7 +134,6 @@ export function useSolanaGarden(): WalletGardenState {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (DEMO_MODE) return;
     if (!connected || !publicKey || !bloomMint || !secondMint) {
       setBloomBalance(0);
       setSharesBalance(0);
@@ -157,8 +154,26 @@ export function useSolanaGarden(): WalletGardenState {
       const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint);
       const gardenInfo = await connection.getAccountInfo(addresses.garden, "confirmed");
       if (!gardenInfo) {
-        const programInfo = await connection.getAccountInfo(programId, "confirmed");
+        const [programInfo, bloomAccount, solLamports] = await Promise.all([
+          connection.getAccountInfo(programId, "confirmed"),
+          connection.getAccountInfo(addresses.userBloom, "confirmed"),
+          connection.getBalance(publicKey, "confirmed"),
+        ]);
+        if (bloomAccount && !bloomAccount.owner.equals(TOKEN_PROGRAM_ID)) {
+          throw new Error("BLOOM token account has an unexpected owner.");
+        }
+        const bloomBalance = bloomAccount
+          ? await connection.getTokenAccountBalance(addresses.userBloom, "confirmed")
+          : null;
         const deployed = !!programInfo?.executable;
+        setBloomBalance(Number(bloomBalance?.value.uiAmount ?? 0));
+        setSharesBalance(0);
+        setTvl(0);
+        setTotalShares(0);
+        setSolBalance(solLamports / LAMPORTS_PER_SOL);
+        setPaused(false);
+        setIsAdmin(false);
+        setHasActivePosition(false);
         setProgramDeployed(deployed);
         setIsConfigured(false);
         setSetupMessage(deployed
@@ -262,12 +277,6 @@ export function useSolanaGarden(): WalletGardenState {
   }, [connected, connection, publicKey, refresh, sendTransaction]);
 
   const requestAirdrop = useCallback(async () => {
-    if (DEMO_MODE) {
-      setSolBalance((balance) => balance + 1);
-      setTxState("success");
-      setTxMessage("Демо: добавлен 1 SOL только в локальный баланс интерфейса; транзакция не отправлялась.");
-      return;
-    }
     if (!publicKey) {
       setTxState("error");
       setTxMessage("Сначала подключите кошелёк.");
@@ -291,29 +300,6 @@ export function useSolanaGarden(): WalletGardenState {
   }, [connection, publicKey, refresh]);
 
   const depositBloom = useCallback(async (amount: string): Promise<boolean> => {
-    if (DEMO_MODE) {
-      const deposit = Number(amount);
-      if (!Number.isFinite(deposit) || deposit <= 0 || deposit > bloomBalance) {
-        setTxState("error");
-        setTxMessage("Введите сумму больше нуля и не выше демонстрационного баланса.");
-        return false;
-      }
-      if (deposit < 0.0001) {
-        setTxState("error");
-        setTxMessage("Минимальный депозит — 0.0001 BLOOM.");
-        return false;
-      }
-      const netDeposit = deposit * 0.99;
-      const mintedShares = totalShares === 0 ? netDeposit : netDeposit * totalShares / (tvl || 1);
-      setBloomBalance((balance) => balance - deposit);
-      setTvl((value) => value + netDeposit);
-      setTotalShares((value) => value + mintedShares);
-      setSharesBalance((value) => value + mintedShares);
-      setTxState("success");
-      setLastTxSignature(null);
-      setTxMessage(`ДЕМО: внесено ${deposit.toFixed(2)} BLOOM, выпущено ${mintedShares.toFixed(2)} SHARE. Это локальная симуляция, транзакции Devnet нет.`);
-      return true;
-    }
     const addresses = publicKey && bloomMint && secondMint ? deriveAddresses(publicKey, programId, bloomMint, secondMint) : null;
     if (!addresses || !bloomMint || !isConfigured) {
       setTxState("error");
@@ -367,28 +353,6 @@ export function useSolanaGarden(): WalletGardenState {
   }, [bloomMint, connection, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
   const withdrawShares = useCallback(async (shares: string): Promise<boolean> => {
-    if (DEMO_MODE) {
-      const burn = Number(shares);
-      if (hasActivePosition) {
-        setTxState("error");
-        setTxMessage("Сначала закройте демонстрационную CLMM-позицию.");
-        return false;
-      }
-      if (!Number.isFinite(burn) || burn <= 0 || burn > sharesBalance || totalShares <= 0) {
-        setTxState("error");
-        setTxMessage("Укажите число долей в пределах демонстрационного баланса.");
-        return false;
-      }
-      const returned = burn * tvl / totalShares;
-      setSharesBalance((value) => value - burn);
-      setTotalShares((value) => Math.max(0, value - burn));
-      setTvl((value) => Math.max(0, value - returned));
-      setBloomBalance((value) => value + returned);
-      setTxState("success");
-      setLastTxSignature(null);
-      setTxMessage(`ДЕМО: сожжено ${burn.toFixed(2)} SHARE, возвращено ${returned.toFixed(2)} BLOOM. Транзакции Devnet нет.`);
-      return true;
-    }
     const addresses = publicKey && bloomMint && secondMint ? deriveAddresses(publicKey, programId, bloomMint, secondMint) : null;
     if (!addresses || !bloomMint || !isConfigured) {
       setTxState("error");
@@ -431,29 +395,12 @@ export function useSolanaGarden(): WalletGardenState {
   }, [bloomMint, connection, hasActivePosition, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
   const swapTokens = useCallback(async (_fromType: "SOL" | "BLOOM", _amount: number): Promise<boolean> => {
-    if (DEMO_MODE) {
-      if (!Number.isFinite(_amount) || _amount <= 0 || _amount > tvl) {
-        setTxState("error");
-        setTxMessage("Введите сумму обмена в пределах баланса Vault.");
-        return false;
-      }
-      setTxState("success");
-      setLastTxSignature(null);
-      setTxMessage(`ДЕМО: смоделирован swap ${_amount.toFixed(2)} BLOOM через CLMM с min-out ${(_amount * 0.99).toFixed(2)} SOLBERRY. Транзакции Devnet нет.`);
-      return true;
-    }
     setTxState("error");
-    setTxMessage("On-chain swap через Raydium пока не подключён к интерфейсу.");
+    setTxMessage("Не удалось подготовить обмен: Raydium CLMM не настроен.");
     return false;
   }, []);
 
   const initializeVault = useCallback(async (): Promise<boolean> => {
-    if (DEMO_MODE) {
-      setIsConfigured(true);
-      setTxState("success");
-      setTxMessage("ДЕМО: Vault создан только в состоянии интерфейса; on-chain аккаунты не создавались.");
-      return true;
-    }
     if (!connected || !publicKey || !bloomMint || !secondMint) {
       setTxState("error");
       setTxMessage("Нужны подключённый кошелёк администратора и два тестовых mint из Devnet.");
@@ -498,12 +445,6 @@ export function useSolanaGarden(): WalletGardenState {
   }, [bloomMint, connected, connection, programId, publicKey, secondMint, sendAndConfirm]);
 
   const setVaultPaused = useCallback(async (nextPaused: boolean): Promise<boolean> => {
-    if (DEMO_MODE) {
-      setPaused(nextPaused);
-      setTxState("success");
-      setTxMessage(`ДЕМО: Vault ${nextPaused ? "приостановлен" : "возобновлён"} локально; транзакции Devnet нет.`);
-      return true;
-    }
     if (!connected || !publicKey || !bloomMint || !isConfigured || !isAdmin) {
       setTxState("error");
       setTxMessage("Только администратор настроенного vault может менять режим паузы.");
@@ -521,61 +462,45 @@ export function useSolanaGarden(): WalletGardenState {
   }, [bloomMint, connected, isAdmin, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
   const addHarvestedBloom = useCallback((_amount: number) => {
-    if (DEMO_MODE && Number.isFinite(_amount) && _amount > 0) {
-      setBloomBalance((balance) => balance + _amount);
-      setTxMessage(`ДЕМО: собрано ${_amount.toFixed(2)} BLOOM в локальный инвентарь.`);
-      return;
-    }
     // Phaser harvest inventory is local game state; it does not change SPL balances.
   }, []);
 
   const openPosition = useCallback(async (): Promise<boolean> => {
-    if (!DEMO_MODE) return false;
-    if (hasActivePosition) return false;
-    setHasActivePosition(true);
-    setTxState("success");
-    setTxMessage("ДЕМО: CLMM-позиция открыта в симуляции; on-chain позиция не создавалась.");
-    return true;
-  }, [hasActivePosition]);
+    setTxState("error");
+    setTxMessage("Не удалось открыть позицию: Raydium CLMM не настроен для Vault.");
+    return false;
+  }, []);
 
   const closePosition = useCallback(async (): Promise<boolean> => {
-    if (!DEMO_MODE || !hasActivePosition) return false;
-    setHasActivePosition(false);
-    setTxState("success");
-    setTxMessage("ДЕМО: CLMM-позиция закрыта в симуляции; on-chain транзакции не было.");
-    return true;
-  }, [hasActivePosition]);
+    setTxState("error");
+    setTxMessage("Не удалось закрыть позицию: не найдена конфигурация Raydium CLMM.");
+    return false;
+  }, []);
 
   const collectFees = useCallback(async (): Promise<boolean> => {
-    if (!DEMO_MODE || !hasActivePosition) return false;
-    setTotalFeesHarvested((fees) => fees + 2.5);
-    setTvl((value) => value + 2.5);
-    setTxState("success");
-    setTxMessage("ДЕМО: собрано 2.50 BLOOM комиссий в симуляции; on-chain транзакции не было.");
-    return true;
-  }, [hasActivePosition]);
+    setTxState("error");
+    setTxMessage("Не удалось собрать комиссии: не найдена конфигурация Raydium CLMM.");
+    return false;
+  }, []);
 
   const rebalancePosition = useCallback(async (): Promise<boolean> => {
-    if (!DEMO_MODE) return false;
-    setHasActivePosition(true);
-    setTxState("success");
-    setTxMessage("ДЕМО: диапазон позиции смещён вокруг текущей цены; изменения только локальные.");
-    return true;
+    setTxState("error");
+    setTxMessage("Не удалось изменить диапазон: требуется настроенная Raydium CLMM позиция.");
+    return false;
   }, []);
 
   return {
-    connected: DEMO_MODE || connected,
+    connected,
     solBalance,
     bloomBalance,
     sharesBalance,
     tvl,
     totalShares,
     isLoading,
-    isConfigured: DEMO_MODE || (isConfigured && !!bloomMint && !!secondMint),
+    isConfigured: isConfigured && !!bloomMint && !!secondMint,
     paused,
-    isAdmin: DEMO_MODE || isAdmin,
+    isAdmin,
     hasActivePosition,
-    demoMode: DEMO_MODE,
     programDeployed,
     setupMessage,
     totalFeesHarvested,
@@ -592,7 +517,7 @@ export function useSolanaGarden(): WalletGardenState {
     swapTokens,
     addHarvestedBloom,
     refresh,
-    canInitialize: !DEMO_MODE && connected && !!bloomMint && !!secondMint && programDeployed && !isConfigured,
+    canInitialize: connected && !!bloomMint && !!secondMint && programDeployed && !isConfigured,
     initializeVault,
     setVaultPaused,
   };

@@ -111,12 +111,12 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         )}
 
         {/* Статус сети Devnet */}
-        <div className={`flex items-center gap-2 px-4 py-2 bg-[#171022]/95 border-2 rounded-2xl text-sm font-bold shadow-lg ${walletData.demoMode ? "border-amber-400 text-amber-300" : "border-[#54356e] text-emerald-400"}`}>
-          <span className={`w-2.5 h-2.5 rounded-full ${walletData.demoMode ? "bg-amber-300" : "bg-emerald-400 animate-pulse"}`} />
-          <span>{walletData.demoMode ? "ДЕМО · без блокчейна" : "Devnet"}</span>
+        <div className="flex items-center gap-2 px-4 py-2 bg-[#171022]/95 border-2 border-[#54356e] rounded-2xl text-sm font-bold text-emerald-400 shadow-lg">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Devnet</span>
         </div>
 
-        {walletData.isAdmin && (walletData.demoMode || walletData.isConfigured) && (
+        {walletData.isAdmin && walletData.isConfigured && (
           <button type="button" onClick={onOpenAdmin} className="rounded-2xl border-2 border-amber-500/50 bg-[#241a16]/95 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg hover:border-amber-300">
             Управление Vault
           </button>

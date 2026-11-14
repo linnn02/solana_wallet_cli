@@ -109,7 +109,6 @@ function GardenGameApp() {
               isPaused={walletData.paused}
               totalFees={walletData.totalFeesHarvested}
               activePositions={walletData.hasActivePosition ? 1 : 0}
-              demoMode={walletData.demoMode}
               onTogglePause={() => void walletData.setVaultPaused(!walletData.paused)}
               onCollectFees={() => void walletData.collectFees()}
               onRebalanceCLMM={() => void walletData.rebalancePosition()}

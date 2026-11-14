@@ -6,7 +6,6 @@ interface AdminPanelProps {
   isPaused: boolean;
   totalFees: number;
   activePositions: number;
-  demoMode: boolean;
   onTogglePause: () => void;
   onCollectFees: () => void;
   onRebalanceCLMM: () => void;
@@ -19,7 +18,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   isPaused,
   totalFees,
   activePositions,
-  demoMode,
   onTogglePause,
   onCollectFees,
   onRebalanceCLMM,
@@ -73,17 +71,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <span className="text-[11px] text-gray-400">Статус контракта:</span>
           <div className="text-sm font-semibold text-gray-200 mt-1 flex items-center gap-1.5">
             <Activity className="w-4 h-4 text-emerald-400" />
-            {demoMode ? "Локальная симуляция" : "Devnet"}
+            Devnet
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">
-        {demoMode && (
-          <p className="w-full rounded-lg border border-amber-500/40 bg-amber-950/30 p-2 text-xs text-amber-200">
-            Демо режим: кнопки меняют только локальное состояние интерфейса. Они не отправляют Solana-транзакции.
-          </p>
-        )}
         <button
           onClick={() => handleAction(onOpenPosition)}
           disabled={loading || activePositions > 0}
