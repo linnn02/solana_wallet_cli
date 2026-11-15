@@ -7,6 +7,7 @@ import {
   TransactionInstruction,
   SystemProgram,
   SYSVAR_RENT_PUBKEY,
+  Signer,
 } from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -98,6 +99,7 @@ export function useSolanaGarden(): WalletGardenState {
   const [programId, setProgramId] = useState(PROGRAM_ID);
   const [bloomMint, setBloomMint] = useState<PublicKey | null>(ENV_BLOOM_MINT);
   const [secondMint, setSecondMint] = useState<PublicKey | null>(ENV_SECOND_MINT);
+  const [poolId, setPoolId] = useState<PublicKey | null>(null);
   const [solBalance, setSolBalance] = useState(0);
   const [bloomBalance, setBloomBalance] = useState(0);
   const [sharesBalance, setSharesBalance] = useState(0);
@@ -128,6 +130,7 @@ export function useSolanaGarden(): WalletGardenState {
         if (!import.meta.env.VITE_GARDEN_PROGRAM_ID && config.programId) setProgramId(new PublicKey(config.programId));
         if (!ENV_BLOOM_MINT && config.bloomMint) setBloomMint(new PublicKey(config.bloomMint));
         if (!ENV_SECOND_MINT && config.secondMint) setSecondMint(new PublicKey(config.secondMint));
+        if (config.poolId) setPoolId(new PublicKey(config.poolId));
       })
       .catch((error) => console.warn("Devnet deployment metadata not loaded:", error));
     return () => { disposed = true; };
@@ -246,7 +249,7 @@ export function useSolanaGarden(): WalletGardenState {
     };
   }, [bloomMint, connection, connected, programId, publicKey, refresh, secondMint]);
 
-  const sendAndConfirm = useCallback(async (transaction: Transaction, successText: string): Promise<boolean> => {
+  const sendAndConfirm = useCallback(async (transaction: Transaction, successText: string, signers: Signer[] = []): Promise<boolean> => {
     if (!connected || !publicKey) {
       setTxState("error");
       setTxMessage("Сначала подключите кошелёк.");
@@ -259,7 +262,7 @@ export function useSolanaGarden(): WalletGardenState {
       const latest = await connection.getLatestBlockhash("confirmed");
       transaction.feePayer = publicKey;
       transaction.recentBlockhash = latest.blockhash;
-      const signature = await sendTransaction(transaction, connection);
+      const signature = await sendTransaction(transaction, connection, { signers });
       setTxState("confirming");
       setTxMessage("Транзакция отправлена. Ожидаю подтверждение Devnet.");
       const confirmation = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
@@ -376,10 +379,30 @@ export function useSolanaGarden(): WalletGardenState {
   }, [bloomMint, connection, hasActivePosition, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
   const swapTokens = useCallback(async (_fromType: "SOL" | "BLOOM", _amount: number): Promise<boolean> => {
-    setTxState("error");
-    setTxMessage("Не удалось подготовить обмен: Raydium CLMM не настроен.");
-    return false;
-  }, []);
+    if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Требуются подключённый кошелёк администратора и настроенный Vault.");
+      return false;
+    }
+    if (_fromType !== "BLOOM" || !Number.isFinite(_amount) || _amount <= 0) {
+      setTxState("error");
+      setTxMessage("Укажите положительную сумму BLOOM для обмена.");
+      return false;
+    }
+    try {
+      const { buildVaultSwap } = await import("./raydiumSwap");
+      const swap = await buildVaultSwap({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId }, "BLOOM", String(_amount), 100);
+      return sendAndConfirm(
+        swap.transaction,
+        `Обмен подтверждён: ${_amount} BLOOM → не менее ${asTokenUiAmount(swap.minOut, swap.outputDecimals).toFixed(6)} SOLBERRY.`,
+        swap.signers,
+      );
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось подготовить обмен Raydium.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, programId, publicKey, secondMint, sendAndConfirm]);
 
   const initializeVault = useCallback(async (): Promise<boolean> => {
     if (!connected || !publicKey || !bloomMint || !secondMint) {
@@ -447,28 +470,73 @@ export function useSolanaGarden(): WalletGardenState {
   }, []);
 
   const openPosition = useCallback(async (): Promise<boolean> => {
-    setTxState("error");
-    setTxMessage("Не удалось открыть позицию: Raydium CLMM не настроен для Vault.");
-    return false;
-  }, []);
+    if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Только администратор настроенного Vault может открыть позицию.");
+      return false;
+    }
+    try {
+      const { buildVaultOpen } = await import("./raydiumPosition");
+      const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint);
+      const [bloomVault, secondVault] = await Promise.all([
+        connection.getTokenAccountBalance(addresses.vault, "confirmed"),
+        connection.getTokenAccountBalance(addresses.secondVault, "confirmed"),
+      ]);
+      const position = await buildVaultOpen(
+        { connection, programId, admin: publicKey, bloomMint, secondMint, poolId },
+        { maxBloom: bloomVault.value.uiAmountString ?? "0", maxSolberry: secondVault.value.uiAmountString ?? "0", slippageBps: 100 },
+      );
+      return sendAndConfirm(position.transaction, `Позиция CLMM открыта в диапазоне ${position.tickLower}–${position.tickUpper}.`, position.signers);
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось открыть позицию CLMM.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, programId, publicKey, secondMint, sendAndConfirm]);
 
   const closePosition = useCallback(async (): Promise<boolean> => {
-    setTxState("error");
-    setTxMessage("Не удалось закрыть позицию: не найдена конфигурация Raydium CLMM.");
-    return false;
-  }, []);
+    if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Только администратор настроенного Vault может закрыть позицию.");
+      return false;
+    }
+    try {
+      const { buildVaultClose } = await import("./raydiumPosition");
+      const position = await buildVaultClose({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId }, 100);
+      return sendAndConfirm(position.transaction, "Позиция закрыта, средства и комиссии возвращены в Vault.", position.signers);
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось закрыть позицию CLMM.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, programId, publicKey, secondMint, sendAndConfirm]);
 
   const collectFees = useCallback(async (): Promise<boolean> => {
-    setTxState("error");
-    setTxMessage("Не удалось собрать комиссии: не найдена конфигурация Raydium CLMM.");
-    return false;
-  }, []);
+    if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Только администратор настроенного Vault может собрать комиссии.");
+      return false;
+    }
+    try {
+      const { buildVaultCollect } = await import("./raydiumPosition");
+      const position = await buildVaultCollect({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId });
+      return sendAndConfirm(position.transaction, "Комиссии Raydium собраны в Vault.", position.signers);
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось собрать комиссии CLMM.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, programId, publicKey, secondMint, sendAndConfirm]);
 
   const rebalancePosition = useCallback(async (): Promise<boolean> => {
-    setTxState("error");
-    setTxMessage("Не удалось изменить диапазон: требуется настроенная Raydium CLMM позиция.");
-    return false;
-  }, []);
+    if (!hasActivePosition) {
+      setTxState("error");
+      setTxMessage("Для ребалансировки сначала откройте позицию.");
+      return false;
+    }
+    if (!await closePosition()) return false;
+    return openPosition();
+  }, [closePosition, hasActivePosition, openPosition]);
 
   return {
     connected,

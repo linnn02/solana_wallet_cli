@@ -33,7 +33,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
               Swap BLOOM → SOLBERRY · доступно {walletData.tvl.toFixed(2)} BLOOM
               <input type="number" min="0" max={walletData.tvl} value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-[#528aae] bg-[#142330] p-2 text-white" />
             </label>
-            <p className="text-xs text-cyan-300">Min-out (1% slippage): {(Math.max(0, Number(amount) || 0) * 0.99).toFixed(2)} SOLBERRY</p>
+            <p className="text-xs text-cyan-300">Минимум SOLBERRY рассчитывается по текущей цене пула с допуском проскальзывания 1%.</p>
             <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={!walletData.isAdmin || (Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять</button>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>

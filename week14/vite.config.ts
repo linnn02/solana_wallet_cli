@@ -6,9 +6,4 @@ export default defineConfig({
   define: {
     "process.env": {},
   },
-  resolve: {
-    alias: {
-      crypto: "crypto-browserify",
-    },
-  },
 });
