@@ -9,6 +9,7 @@ interface SwapModalProps {
 
 export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletData }) => {
   const [amount, setAmount] = useState("10");
+  const [direction, setDirection] = useState<"BLOOM" | "SOLBERRY">("BLOOM");
   if (!isOpen) return null;
 
   return (
@@ -28,12 +29,13 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
         </p>
         <div className="space-y-3 mb-5">
             <p className="text-xs text-cyan-300">В Vault: {walletData.tvl.toFixed(2)} BLOOM · доля: {walletData.sharesBalance.toFixed(2)} SHARES</p>
+            <select aria-label="Направление обмена" value={direction} onChange={event => setDirection(event.target.value as "BLOOM" | "SOLBERRY")} className="w-full rounded-lg bg-[#142330] p-2 text-cyan-100"><option value="BLOOM">BLOOM → SOLBERRY</option><option value="SOLBERRY">SOLBERRY → BLOOM</option></select>
             <label className="block text-xs text-cyan-200">
-              Swap BLOOM → SOLBERRY · доступно {walletData.tvl.toFixed(2)} BLOOM
-              <input type="number" min="0" max={walletData.tvl} value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-[#528aae] bg-[#142330] p-2 text-white" />
+              Сумма {direction}
+              <input type="number" min="0" value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-[#528aae] bg-[#142330] p-2 text-white" />
             </label>
-            <p className="text-xs text-cyan-300">Минимум SOLBERRY рассчитывается по текущей цене пула с допуском проскальзывания 1%.</p>
-            <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={(Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl || walletData.txState === "signing" || walletData.txState === "confirming"} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять BLOOM → SOLBERRY</button>
+            <p className="text-xs text-cyan-300">Минимальная сумма получения рассчитывается по текущей цене пула с допуском проскальзывания 1%.</p>
+            <button onClick={() => void walletData.swapTokens(direction, Number(amount))} disabled={(Number(amount) || 0) <= 0 || walletData.txState === "signing" || walletData.txState === "confirming"} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять</button>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>
               <button onClick={() => void walletData.closePosition()} disabled={!walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-amber-500/60 p-2 text-xs text-amber-200 disabled:opacity-40">Закрыть позицию</button>

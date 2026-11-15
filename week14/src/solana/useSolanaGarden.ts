@@ -59,7 +59,7 @@ export interface WalletGardenState {
   requestAirdrop: () => Promise<void>;
   depositBloom: (amount: string) => Promise<boolean>;
   withdrawShares: (shares: string) => Promise<boolean>;
-  swapTokens: (fromType: "SOL" | "BLOOM", amount: number) => Promise<boolean>;
+  swapTokens: (fromType: "SOLBERRY" | "BLOOM", amount: number) => Promise<boolean>;
   addHarvestedBloom: (amount: number) => void;
   refresh: () => Promise<void>;
   canInitialize: boolean;
@@ -378,23 +378,23 @@ export function useSolanaGarden(): WalletGardenState {
     }
   }, [bloomMint, connection, hasActivePosition, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
-  const swapTokens = useCallback(async (_fromType: "SOL" | "BLOOM", _amount: number): Promise<boolean> => {
+  const swapTokens = useCallback(async (_fromType: "SOLBERRY" | "BLOOM", _amount: number): Promise<boolean> => {
     if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
       setTxState("error");
       setTxMessage("Требуются подключённый кошелёк администратора и настроенный Vault.");
       return false;
     }
-    if (_fromType !== "BLOOM" || !Number.isFinite(_amount) || _amount <= 0) {
+    if (!Number.isFinite(_amount) || _amount <= 0) {
       setTxState("error");
-      setTxMessage("Укажите положительную сумму BLOOM для обмена.");
+      setTxMessage("Укажите положительную сумму для обмена.");
       return false;
     }
     try {
       const { buildVaultSwap } = await import("./raydiumSwap");
-      const swap = await buildVaultSwap({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId }, "BLOOM", String(_amount), 100);
+      const swap = await buildVaultSwap({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId }, _fromType, String(_amount), 100);
       return sendAndConfirm(
         swap.transaction,
-        `Обмен подтверждён: ${_amount} BLOOM → не менее ${asTokenUiAmount(swap.minOut, swap.outputDecimals).toFixed(6)} SOLBERRY.`,
+        `Обмен подтверждён: ${_amount} ${_fromType} → не менее ${asTokenUiAmount(swap.minOut, swap.outputDecimals).toFixed(6)} ${_fromType === "BLOOM" ? "SOLBERRY" : "BLOOM"}.`,
         swap.signers,
       );
     } catch (error) {
