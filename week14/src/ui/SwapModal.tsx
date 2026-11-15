@@ -21,29 +21,27 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
         >×</button>
         <div className="mb-4 pb-3 border-b border-[#314a61]">
           <h2 className="text-lg font-bold text-cyan-100">Обмен vault через Raydium</h2>
-        <p className="text-xs text-cyan-300">Devnet · только администратор · slippage limit обязателен</p>
+          <p className="text-xs text-cyan-300">Devnet · средства Vault · проскальзывание 1%</p>
         </div>
         <p className="mb-4 p-3 bg-[#142330] border border-[#2b4b66] rounded-xl text-sm text-cyan-100">
-          Этот экран управляет средствами Vault через CLMM. Личные SOL и BLOOM не меняются.
+          BLOOM обменивается на SOLBERRY из пула ликвидности Raydium.
         </p>
-        {walletData.txMessage && <p className="mb-5 text-xs text-cyan-300" role="status">{walletData.txMessage}</p>}
-        {walletData.isConfigured && walletData.isAdmin && (
-          <div className="space-y-3 mb-5">
+        <div className="space-y-3 mb-5">
+            <p className="text-xs text-cyan-300">В Vault: {walletData.tvl.toFixed(2)} BLOOM · доля: {walletData.sharesBalance.toFixed(2)} SHARES</p>
             <label className="block text-xs text-cyan-200">
               Swap BLOOM → SOLBERRY · доступно {walletData.tvl.toFixed(2)} BLOOM
               <input type="number" min="0" max={walletData.tvl} value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-[#528aae] bg-[#142330] p-2 text-white" />
             </label>
             <p className="text-xs text-cyan-300">Минимум SOLBERRY рассчитывается по текущей цене пула с допуском проскальзывания 1%.</p>
-            <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={!walletData.isAdmin || (Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять</button>
+            <button onClick={() => void walletData.swapTokens("BLOOM", Number(amount))} disabled={(Number(amount) || 0) <= 0 || (Number(amount) || 0) > walletData.tvl || walletData.txState === "signing" || walletData.txState === "confirming"} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять BLOOM → SOLBERRY</button>
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>
-              <button onClick={() => void walletData.closePosition()} disabled={!walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-amber-500/60 p-2 text-xs text-amber-200 disabled:opacity-40">Закрыть позицию</button>
-              <button onClick={() => void walletData.collectFees()} disabled={!walletData.hasActivePosition || !walletData.isAdmin} className="rounded-lg border border-purple-400/60 p-2 text-xs text-purple-200 disabled:opacity-40">Собрать комиссии</button>
-              <button onClick={() => void walletData.rebalancePosition()} disabled={!walletData.isAdmin} className="rounded-lg border border-cyan-400/60 p-2 text-xs text-cyan-200 disabled:opacity-40">Ребалансировать</button>
+              <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>
+              <button onClick={() => void walletData.closePosition()} disabled={!walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-amber-500/60 p-2 text-xs text-amber-200 disabled:opacity-40">Закрыть позицию</button>
+              <button onClick={() => void walletData.collectFees()} disabled={!walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-purple-400/60 p-2 text-xs text-purple-200 disabled:opacity-40">Собрать комиссии</button>
+              <button onClick={() => void walletData.rebalancePosition()} disabled={!walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-cyan-400/60 p-2 text-xs text-cyan-200 disabled:opacity-40">Ребалансировать</button>
             </div>
-            {walletData.txMessage && <p className="rounded-lg bg-black/20 p-2 text-xs text-white" role="status">{walletData.txMessage}</p>}
-          </div>
-        )}
+            {walletData.txMessage && <p className={`rounded-lg bg-black/20 p-2 text-xs ${walletData.txState === "error" ? "text-rose-300" : "text-white"}`} role="status">{walletData.txMessage}</p>}
+        </div>
         <button
           onClick={onClose}
           className="w-full py-3 bg-[#203a4f] border border-[#42a5f5] rounded-xl font-bold text-sm text-cyan-100"
