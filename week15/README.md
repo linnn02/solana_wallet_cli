@@ -34,6 +34,14 @@
 
 ## Возможные вопросы жюри
 
+## Текущая проверка Liquidity Vault в Devnet
+
+- Программа: [7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE](https://explorer.solana.com/address/7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE?cluster=devnet).
+- GardenState PDA: [632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E](https://explorer.solana.com/address/632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E?cluster=devnet).
+- Подтверждены: [деплой](https://explorer.solana.com/tx/5tW7bUYn3ShV5cHRnRW93UauqQsnBKDtFkLh5QCo7vropgtciZtrjV1XxN5rort94hWtJJV9Bh5nZYKduhnRfu1j?cluster=devnet), [инициализация Vault](https://explorer.solana.com/tx/5Zs9mKNDtrpx4KUBQxcbEYhX6CcotsLUZiqDkfd4FisS64bBhoxrsTHStc16ZKqWi3Py3BJtpe47Ne7JAtCoiwJv?cluster=devnet), [депозит 100 BLOOM](https://explorer.solana.com/tx/3vda548N7zBoiDS5EU9ivpxaSKKbsn5nZ4KZ44wpFgbbKvbsAcYcJE8DWAjfcA1375MbmFemt68d3zEjTkHA8fQH?cluster=devnet), [обмен 10 BLOOM](https://explorer.solana.com/tx/9FeS9NziD5m5VLMHpkV6UbgBXvbXC5fTJHXYUd4wtoxSC2UbFPYsXNhmhk9ypeaqLaSdXGroFiHAcwUWSRjXASC?cluster=devnet), [открытие позиции Vault](https://explorer.solana.com/tx/4DqqaM6k6ZfRapqca1M2utrNj22E8tVieYfJvUQXLzFoeUGRyiJSBJaRCTBGWEaMYAje2Fnsf5uhtxdDGEH9xcUj?cluster=devnet), [сбор комиссий](https://explorer.solana.com/tx/4ehcedBTmHTmGRQ95tMd5PtPweRtuGUvaeMLp8pYtHR3GyAUK31eePAabKAmZbizWLoUM5jxXkSQwg2LgKoBZctn?cluster=devnet), [закрытие позиции](https://explorer.solana.com/tx/39YGaHHdybbs7f8LD3m18QBnL9s8X4WWVPEBvysVVhzwSYn5zbfLCmff8Do3pSn8tCanHqb1xwAksRAsocMZp2L2?cluster=devnet), [обратный обмен SOLBERRY](https://explorer.solana.com/tx/2G4eLkgvonnHcK7LBfTrcGmMNrpRjvDhRDN89FyQFDh4K7LVNpr9JkwNzbNXhfENbvTodJ2jQoL2YXY8C24dsFnn?cluster=devnet).
+- Обмены и позиция выполнены через программу Vault; диапазон позиции: тики −540…540. Текущий сценарий ещё не полный: вывод долей не подтверждён, отказ транзакции из-за slippage не записан, swap для генерации комиссий с другого кошелька не проводился.
+- Депозит выдал 99 SHARES из 100 BLOOM. Вывод требует сначала вернуть SOLBERRY в BLOOM; лимит swap — не более половины доступного баланса за одну операцию.
+
 - Почему share-токенов выдаётся меньше, чем внесено токенов?
 - Кто может распоряжаться средствами в vault?
 - Зачем при обмене задаётся минимум?
