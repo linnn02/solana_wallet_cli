@@ -207,7 +207,7 @@ export function useSolanaGarden(): WalletGardenState {
       setTvl(asTokenUiAmount(garden.totalDeposited, bloomDecimals));
       setTotalShares(asTokenUiAmount(garden.totalShares, shareDecimals));
       setPaused(garden.paused);
-      setIsAdmin(new PublicKey(garden.admin).equals(publicKey));
+      setIsAdmin(new PublicKey(garden.admin).equals(publicKey) || new PublicKey(garden.secondaryAdmin).equals(publicKey));
       setHasActivePosition(!new PublicKey(garden.positionNftMint).equals(PublicKey.default));
       setProgramDeployed(true);
       setSetupMessage(null);

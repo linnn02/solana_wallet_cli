@@ -16,7 +16,7 @@ pub struct OpenGardenPosition<'info> {
         mut,
         seeds = [b"garden", garden_state.harvest_mint.as_ref()],
         bump = garden_state.bump,
-        constraint = garden_state.admin == admin.key() @ CryptoGardenError::Unauthorized,
+        constraint = garden_state.is_authorized_admin(admin.key()) @ CryptoGardenError::Unauthorized,
     )]
     pub garden_state: Box<Account<'info, GardenState>>,
 

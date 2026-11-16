@@ -6,7 +6,7 @@ const GARDEN_STATE_DISCRIMINATOR = Buffer.from([191, 224, 150, 244, 221, 220, 99
 const GARDENER_CARD_DISCRIMINATOR = Buffer.from([130, 29, 57, 112, 213, 128, 160, 120]);
 
 test('decodes canonical GardenState totals and appended second-token fields', () => {
-  const data = Buffer.alloc(270);
+  const data = Buffer.alloc(334);
   GARDEN_STATE_DISCRIMINATOR.copy(data, 0);
   data.fill(1, 8, 40);
   data.fill(2, 40, 72);
@@ -22,6 +22,7 @@ test('decodes canonical GardenState totals and appended second-token fields', ()
   data.fill(6, 198, 230);
   data.writeBigUInt64LE(99n, 230);
   data.fill(7, 238, 270);
+  data.fill(8, 270, 302);
 
   const state = decodeGardenState(data);
   assert.equal(state.totalDeposited, 12345n);
@@ -33,6 +34,7 @@ test('decodes canonical GardenState totals and appended second-token fields', ()
   assert.deepEqual([...state.secondVault], Array(32).fill(6));
   assert.equal(state.secondTokenFeesHarvested, 99n);
   assert.deepEqual([...state.positionNftMint], Array(32).fill(7));
+  assert.deepEqual([...state.secondaryAdmin], Array(32).fill(8));
 });
 
 test('decodes a gardener card and validates the Anchor account discriminator', () => {

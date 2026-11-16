@@ -13,6 +13,7 @@ export interface GardenStateSnapshot {
   secondVault: Buffer;
   secondTokenFeesHarvested: bigint;
   positionNftMint: Buffer;
+  secondaryAdmin: Buffer;
 }
 
 export interface GardenerCardSnapshot {

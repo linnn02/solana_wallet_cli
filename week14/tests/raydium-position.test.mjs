@@ -21,7 +21,7 @@ function fixture(active) {
   const clmm = DEVNET_PROGRAM_ID.CLMM_PROGRAM_ID;
   const pda = (name, base) => PublicKey.findProgramAddressSync([Buffer.from(name), base.toBuffer()], programId)[0];
   const garden = pda("garden", bloomMint), vault = pda("garden_vault", garden), second = pda("garden_vault_second", garden);
-  const gardenData = Buffer.alloc(270);
+  const gardenData = Buffer.alloc(334);
   gardenData.set([191,224,150,244,221,220,99,45]);
   for (const [address, offset] of [[admin,8],[bloomMint,40],[vault,72],[secondMint,166],[second,198]]) gardenData.set(address.toBuffer(), offset);
   if (active) { gardenData.writeUInt32LE(1,160); gardenData.set(nft.toBuffer(),238); }

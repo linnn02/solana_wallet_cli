@@ -28,6 +28,7 @@ pub mod crypto_garden {
         garden.active_positions_count = 0;
         garden.total_second_token_fees_harvested = 0;
         garden.position_nft_mint = Pubkey::default();
+        garden.secondary_admin = Pubkey::default();
         garden.paused = false;
         garden.bump = ctx.bumps.garden_state;
 
@@ -71,6 +72,17 @@ pub mod crypto_garden {
         let garden = &mut ctx.accounts.garden_state;
         garden.paused = paused;
         msg!("Garden paused state changed to: {}", paused);
+        Ok(())
+    }
+
+    pub fn set_secondary_admin(ctx: Context<SetSecondaryAdmin>) -> Result<()> {
+        let next = ctx.accounts.secondary_admin.key();
+        require!(
+            next != ctx.accounts.garden_state.admin,
+            CryptoGardenError::Unauthorized
+        );
+        ctx.accounts.garden_state.secondary_admin = next;
+        msg!("Secondary Vault administrator set: {}", next);
         Ok(())
     }
 
@@ -480,11 +492,25 @@ pub struct SetPaused<'info> {
         mut,
         seeds = [b"garden", garden_state.harvest_mint.as_ref()],
         bump = garden_state.bump,
-        constraint = garden_state.admin == admin.key() @ CryptoGardenError::Unauthorized,
+        constraint = garden_state.is_authorized_admin(admin.key()) @ CryptoGardenError::Unauthorized,
     )]
     pub garden_state: Box<Account<'info, GardenState>>,
 
     pub admin: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct SetSecondaryAdmin<'info> {
+    #[account(
+        mut,
+        seeds = [b"garden", garden_state.harvest_mint.as_ref()],
+        bump = garden_state.bump,
+        constraint = garden_state.admin == admin.key() @ CryptoGardenError::Unauthorized,
+    )]
+    pub garden_state: Box<Account<'info, GardenState>>,
+    pub admin: Signer<'info>,
+    /// CHECK: This key is explicitly selected by the primary administrator.
+    pub secondary_admin: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]
@@ -660,10 +686,49 @@ pub struct GardenState {
     pub second_vault_token_account: Pubkey,
     pub total_second_token_fees_harvested: u64,
     pub position_nft_mint: Pubkey,
+    // Uses 32 bytes of the account's existing 64-byte reserved tail.
+    pub secondary_admin: Pubkey,
 }
 
 impl GardenState {
     pub const LEN: usize = 8 + 32 + 32 + 32 + 32 + 8 + 8 + 8 + 4 + 1 + 1 + 32 + 32 + 8 + 32 + 64;
+
+    pub fn is_authorized_admin(&self, key: Pubkey) -> bool {
+        key == self.admin || key == self.secondary_admin
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GardenState;
+    use anchor_lang::prelude::Pubkey;
+
+    #[test]
+    fn primary_and_secondary_admins_are_authorized_without_replacing_primary() {
+        let primary = Pubkey::new_unique();
+        let secondary = Pubkey::new_unique();
+        let state = GardenState {
+            admin: primary,
+            harvest_mint: Pubkey::default(),
+            vault_token_account: Pubkey::default(),
+            share_mint: Pubkey::default(),
+            total_deposited: 0,
+            total_shares: 0,
+            total_fees_harvested: 0,
+            active_positions_count: 0,
+            paused: false,
+            bump: 0,
+            second_mint: Pubkey::default(),
+            second_vault_token_account: Pubkey::default(),
+            total_second_token_fees_harvested: 0,
+            position_nft_mint: Pubkey::default(),
+            secondary_admin: secondary,
+        };
+        assert!(state.is_authorized_admin(primary));
+        assert!(state.is_authorized_admin(secondary));
+        assert!(!state.is_authorized_admin(Pubkey::new_unique()));
+        assert_eq!(state.admin, primary);
+    }
 }
 
 #[account]

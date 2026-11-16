@@ -15,7 +15,7 @@ function readPubkey(data, offset) {
 }
 
 export function decodeGardenState(data) {
-  assertAccount(data, GARDEN_STATE_DISCRIMINATOR, 270, 'GardenState');
+  assertAccount(data, GARDEN_STATE_DISCRIMINATOR, 302, 'GardenState');
   return {
     admin: readPubkey(data, 8),
     harvestMint: readPubkey(data, 40),
@@ -31,6 +31,7 @@ export function decodeGardenState(data) {
     secondVault: readPubkey(data, 198),
     secondTokenFeesHarvested: data.readBigUInt64LE(230),
     positionNftMint: readPubkey(data, 238),
+    secondaryAdmin: readPubkey(data, 270),
   };
 }
 
