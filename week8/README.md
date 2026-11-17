@@ -40,12 +40,26 @@ flowchart TD
 
 ### Спецификация аккаунтов
 
-| Аккаунт | Seeds | Что хранит |
+| Аккаунт | Seeds в действующей Devnet-программе | Что хранит |
 |---|---|---|
-| `GardenState` | `["garden", token_mint]` | admin, token_mint, vault_token_account, share_mint, total_deposited, total_shares, paused, bump |
-| `vault_token_account` | `["garden_tokens", token_mint]` | Хранилище токенов сада (владелец: PDA `GardenState`) |
-| `share_mint` | `["share_mint", token_mint]` | Mint долевых токенов (authority: PDA `GardenState`) |
-| `GardenerCard` | `["gardener_card", garden_state, user]` | garden, owner, created_at, deposited, shares, plots_count, level, bump |
+| `GardenState` | `["garden", harvest_mint]` | admin, mint-ы, адреса хранилищ и share mint, общий депозит и доли, пауза, позиция |
+| `vault_token_account` | `["garden_vault", garden_state]` | BLOOM хранилище; владелец токенов — PDA `GardenState` |
+| `second_vault_token_account` | `["garden_vault_second", garden_state]` | Хранилище второго токена пула; владелец — PDA `GardenState` |
+| `share_mint` | `["share_mint", garden_state]` | Mint долевых токенов; authority — PDA `GardenState` |
+| `GardenerCard` | `["gardener", gardener, garden_state]` | адрес садовода, сад, доли и учёт пользователя |
+
+Таблица описывает развёрнутую программу недель 8–13. Исходный каркас в `week8/crypto_garden` сохранён как учебный этап; его старый `declare_id` и seeds относятся к отдельной ранней версии и не являются адресами текущих Devnet-аккаунтов.
+
+## Фактические аккаунты и подтверждение в Devnet
+
+- Program: [7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE](https://explorer.solana.com/address/7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE?cluster=devnet).
+- `GardenState` PDA: [632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E](https://explorer.solana.com/address/632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E?cluster=devnet).
+- BLOOM vault token account: [G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r](https://explorer.solana.com/address/G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r?cluster=devnet).
+- Share mint: [9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p](https://explorer.solana.com/address/9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p?cluster=devnet).
+- Карточка администратора-садовода: [F9vV7Q3s2SjuTa97k3BkB7hg8c9amyDgVjYwHWPExU88](https://explorer.solana.com/address/F9vV7Q3s2SjuTa97k3BkB7hg8c9amyDgVjYwHWPExU88?cluster=devnet).
+- Деплой программы: [транзакция](https://explorer.solana.com/tx/5tW7bUYn3ShV5cHRnRW93UauqQsnBKDtFkLh5QCo7vropgtciZtrjV1XxN5rort94hWtJJV9Bh5nZYKduhnRfu1j?cluster=devnet).
+- Инициализация `GardenState` и связанных PDA: [транзакция](https://explorer.solana.com/tx/5Zs9mKNDtrpx4KUBQxcbEYhX6CcotsLUZiqDkfd4FisS64bBhoxrsTHStc16ZKqWi3Py3BJtpe47Ne7JAtCoiwJv?cluster=devnet).
+- Создание карточки пользователя подтверждено в транзакции первого депозита: [транзакция](https://explorer.solana.com/tx/3vda548N7zBoiDS5EU9ivpxaSKKbsn5nZ4KZ44wpFgbbKvbsAcYcJE8DWAjfcA1375MbmFemt68d3zEjTkHA8fQH?cluster=devnet).
 
 ---
 
