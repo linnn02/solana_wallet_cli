@@ -13,7 +13,7 @@
 | **[Week 5: Anchor Framework](./week5/)** | Anchor Counter Program | Counter Program на фреймворке Anchor, тесты, деплой в Devnet и клиент взаимодействия. |
 | **[Week 6: Accounts & PDAs](./week6/)** | Архитектура PDAs | Децентрализованный on-chain профиль с использованием Program Derived Addresses (PDA). |
 | **[Week 7: SPL Tokens](./week7/)** | Token-2022 & Extensions | Собственный токен экосистемы, расширение Metadata Pointer, выпуск (mint) и трансфер. |
-| **[Week 8: BUILD SPRINT](./week8/)** | Web3 MVP Dashboard | Интегрированный Web3 дашборд: кошелёк, управление PDA-профилем и балансы токенов. |
+| **[Week 8: BUILD SPRINT](./week8/)** | Каркас Liquidity Vault | PDA настроек, управляемые программой хранилища, share mint и карточка садовода; Devnet-адреса и Explorer-ссылки — в README недели 8. |
 | **[Week 9: CryptoGarden Vault](./week9/)** | Депозит и share-токены | Депозит урожая в общее хранилище (Granary Vault), математика долей и выпуск `BLOOM-SHARE`. |
 | **[Week 10: Withdraw & CPI](./week10/)** | Сжигание долей и вывод | Вывод средств из хранилища, CPI-сжигание токенов (`burn`) и закрытие карточки садовода. |
 | **[Week 11: Raydium CLMM Pool](./week11/)** | DeFi & Ликвидность | Создание токена `$BLOOM`, математика концентрированной ликвидности (CLMM) и пул Raydium. |
