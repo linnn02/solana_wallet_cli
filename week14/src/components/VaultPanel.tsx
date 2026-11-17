@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ShieldCheck, Percent, HelpCircle } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ShieldCheck, HelpCircle } from "lucide-react";
 
 interface VaultPanelProps {
   gardenTvl: number;
@@ -27,10 +27,7 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
   const depositNum = parseFloat(depositAmount) || 0;
   const withdrawNum = parseFloat(withdrawShares) || 0;
 
-  // 1% Garden maintenance fee
-  const gardenFee = depositNum * 0.01;
-  const netDeposit = Math.max(0, depositNum - gardenFee);
-  const estimatedShares = totalShares === 0 ? netDeposit : (netDeposit * totalShares) / (gardenTvl || 1);
+  const estimatedShares = totalShares === 0 ? depositNum : (depositNum * totalShares) / (gardenTvl || 1);
 
   // Withdraw calculation
   const estimatedReturnedTokens = totalShares === 0 ? 0 : (withdrawNum * gardenTvl) / (totalShares || 1);
@@ -87,14 +84,6 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
           </div>
 
           <div className="bg-[#0b170e] border border-[#1b3825] rounded-xl p-3.5 space-y-2 text-xs">
-            <div className="flex justify-between text-gray-400">
-              <span className="flex items-center gap-1"><Percent className="w-3.5 h-3.5 text-amber-400" /> Комиссия сада (1%):</span>
-              <span className="font-mono text-amber-400">-{gardenFee.toFixed(2)} BLOOM</span>
-            </div>
-            <div className="flex justify-between text-gray-400">
-              <span>Чистый депозит:</span>
-              <span className="font-mono text-gray-200">{netDeposit.toFixed(2)} BLOOM</span>
-            </div>
             <div className="flex justify-between text-gray-300 font-semibold pt-1 border-t border-[#1b3825]">
               <span>Ожидаемые share-токены:</span>
               <span className="font-mono text-emerald-400">~{estimatedShares.toFixed(2)} Shares</span>

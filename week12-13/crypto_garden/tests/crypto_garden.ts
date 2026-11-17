@@ -134,9 +134,9 @@ describe("CryptoGarden Devnet CPI and position invariants (local validator)", ()
     }).signers([user]).rpc();
 
     const sharesAfterDeposit = await getAccount(provider.connection, shareAccount.address);
-    expect(Number(sharesAfterDeposit.amount)).to.equal(9_900);
+    expect(Number(sharesAfterDeposit.amount)).to.equal(10_000);
 
-    await program.methods.withdraw(bn(4_900)).accounts({
+    await program.methods.withdraw(bn(5_000)).accounts({
       gardenState,
       gardenerCard,
       vaultTokenAccount,

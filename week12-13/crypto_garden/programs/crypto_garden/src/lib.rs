@@ -8,7 +8,6 @@ use instructions::*;
 declare_id!("7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE");
 
 pub const MIN_DEPOSIT_AMOUNT: u64 = 100;
-pub const GARDEN_FEE_BPS: u64 = 100; // 1% (100 / 10000)
 
 #[program]
 pub mod crypto_garden {
@@ -94,20 +93,10 @@ pub mod crypto_garden {
             CryptoGardenError::DepositTooSmall
         );
 
-        let fee = (amount as u128)
-            .checked_mul(GARDEN_FEE_BPS as u128)
-            .and_then(|v| v.checked_div(10_000))
-            .and_then(|v| u64::try_from(v).ok())
-            .ok_or(CryptoGardenError::MathOverflow)?;
-
-        let net_deposit = amount
-            .checked_sub(fee)
-            .ok_or(CryptoGardenError::MathOverflow)?;
-
         let shares_to_mint = if garden.total_shares == 0 || garden.total_deposited == 0 {
-            net_deposit
+            amount
         } else {
-            (net_deposit as u128)
+            (amount as u128)
                 .checked_mul(garden.total_shares as u128)
                 .and_then(|v| v.checked_div(garden.total_deposited as u128))
                 .and_then(|v| u64::try_from(v).ok())
@@ -148,7 +137,7 @@ pub mod crypto_garden {
         let garden = &mut ctx.accounts.garden_state;
         garden.total_deposited = garden
             .total_deposited
-            .checked_add(net_deposit)
+            .checked_add(amount)
             .ok_or(CryptoGardenError::MathOverflow)?;
         garden.total_shares = garden
             .total_shares
@@ -165,13 +154,7 @@ pub mod crypto_garden {
             .checked_add(amount)
             .ok_or(CryptoGardenError::MathOverflow)?;
 
-        msg!(
-            "Deposit: gross={}, fee={}, net={}, shares={}",
-            amount,
-            fee,
-            net_deposit,
-            shares_to_mint
-        );
+        msg!("Deposit: amount={}, shares={}", amount, shares_to_mint);
         Ok(())
     }
 
