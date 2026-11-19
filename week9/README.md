@@ -69,7 +69,7 @@ sequenceDiagram
 
 В коде программы недели 9 расчёт использует фактический баланс токен-счёта Vault; комиссия не удерживается. Обновлённый код и новые тесты ещё не опубликованы в Devnet. Неделя 9 считается завершённой после обновления активной программы и подтверждённых Devnet-транзакций для 1:1 первого депозита и пропорционального следующего вклада. Ссылка выше показывает старую транзакцию и служит только примером ошибки, а не сдаваемым подтверждением.
 
-Локальные unit-тесты формулы проходят. Anchor localnet тест пока не запущен: для Week 9 не собран SBF-файл, а установленный Solana build toolchain не содержит нужную стандартную библиотеку для `sbf-solana-solana`.
+Проверено локально: Rust unit-тесты 4/4, TypeScript typecheck и Anchor localnet-тесты 2/2 прошли. На этой машине SBF собирается через установленный Rust toolchain `solana-1.43`; после сборки Anchor-тесты запускаются с `--skip-build`.
 
 ---
 
@@ -77,10 +77,12 @@ sequenceDiagram
 
 ```bash
 cd week9/crypto_garden/programs/crypto_garden
-cargo build-sbf
+cargo +solana-1.43 build --locked --release --target sbf-solana-solana
+mkdir -p ../../target/deploy
+cp target/sbf-solana-solana/release/crypto_garden.so ../../target/deploy/crypto_garden.so
+cd ../..
+NO_DNA=1 anchor idl build -o target/idl/crypto_garden.json
+NO_DNA=1 anchor test --skip-build
 ```
 
-
-## Интеграционная проверка в localnet
-
-Из каталога `crypto_garden` выполните `anchor test`. Команда собирает программу, запускает локальный валидатор и проверяет реальные инструкции Anchor и CPI Token Program; она не отправляет транзакции в Devnet.
+`anchor test --skip-build` запускает локальный валидатор и проверяет инструкции Anchor и CPI Token Program; он не отправляет транзакции в Devnet. Сборку SBF и IDL выполняйте предварительными командами из примера.
