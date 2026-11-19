@@ -167,6 +167,46 @@ describe("crypto_garden week 8-10 vault", function () {
     assert.equal((await getAccount(connection, state.userShareAccount)).amount, 1_000n);
 
     await assert.rejects(
+      program.methods.withdraw(new anchor.BN(0)).accounts({
+        gardenState: state.gardenState,
+        gardenerCard: state.gardenerCard,
+        tokenMint: state.tokenMint,
+        vaultTokenAccount: state.vaultTokenAccount,
+        shareMint: state.shareMint,
+        userTokenAccount: state.userTokenAccount,
+        userShareAccount: state.userShareAccount,
+        user: state.user.publicKey,
+        owner: state.user.publicKey,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      }).signers([state.user]).rpc(),
+    );
+
+    await assert.rejects(
+      program.methods.withdraw(new anchor.BN(1_001)).accounts({
+        gardenState: state.gardenState,
+        gardenerCard: state.gardenerCard,
+        tokenMint: state.tokenMint,
+        vaultTokenAccount: state.vaultTokenAccount,
+        shareMint: state.shareMint,
+        userTokenAccount: state.userTokenAccount,
+        userShareAccount: state.userShareAccount,
+        user: state.user.publicKey,
+        owner: state.user.publicKey,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      }).signers([state.user]).rpc(),
+    );
+
+    // Simulate the pool earning 1,000 tokens before a partial withdrawal.
+    await mintTo(
+      connection,
+      payer,
+      state.tokenMint,
+      state.vaultTokenAccount,
+      payer.publicKey,
+      1_000,
+    );
+
+    await assert.rejects(
       program.methods.withdraw(new anchor.BN(400)).accounts({
         gardenState: state.gardenState,
         gardenerCard: state.gardenerCard,
@@ -196,7 +236,7 @@ describe("crypto_garden week 8-10 vault", function () {
       tokenProgram: TOKEN_PROGRAM_ID,
     }).signers([state.user]).rpc();
     assert.equal((await getAccount(connection, state.userShareAccount)).amount, 600n);
-    assert.equal((await getAccount(connection, state.userTokenAccount)).amount, 4_400n);
+    assert.equal((await getAccount(connection, state.userTokenAccount)).amount, 4_800n);
 
     await program.methods.withdrawAll().accounts({
       gardenState: state.gardenState,
@@ -214,6 +254,7 @@ describe("crypto_garden week 8-10 vault", function () {
     const card = await accountNamespace.gardenerCard.fetch(state.gardenerCard);
     assert.equal(card.shares.toNumber(), 0);
     assert.equal(card.deposited.toNumber(), 0);
+    assert.equal((await getAccount(connection, state.userTokenAccount)).amount, 6_000n);
 
     await program.methods.closeGardenerCard().accounts({
       gardenState: state.gardenState,

@@ -53,15 +53,8 @@ pub mod crypto_garden {
         require!(amount >= 1_000, GardenError::DepositTooSmall);
 
         let garden_state = &ctx.accounts.garden_state;
-
-        let shares = if garden_state.total_shares == 0 || garden_state.total_deposited == 0 {
-            amount
-        } else {
-            ((amount as u128)
-                .checked_mul(garden_state.total_shares as u128)
-                .unwrap()
-                / (garden_state.total_deposited as u128)) as u64
-        };
+        let vault_balance = ctx.accounts.vault_token_account.amount;
+        let shares = calculate_shares(amount, garden_state.total_shares, vault_balance)?;
 
         require!(shares > 0, GardenError::SharesTooSmall);
 
@@ -100,12 +93,23 @@ pub mod crypto_garden {
 
         // 3. Обновление состояния
         let garden_mut = &mut ctx.accounts.garden_state;
-        garden_mut.total_deposited = garden_mut.total_deposited.checked_add(amount).unwrap();
-        garden_mut.total_shares = garden_mut.total_shares.checked_add(shares).unwrap();
+        garden_mut.total_deposited = vault_balance
+            .checked_add(amount)
+            .ok_or(GardenError::MathOverflow)?;
+        garden_mut.total_shares = garden_mut
+            .total_shares
+            .checked_add(shares)
+            .ok_or(GardenError::MathOverflow)?;
 
         let card_mut = &mut ctx.accounts.gardener_card;
-        card_mut.deposited = card_mut.deposited.checked_add(amount).unwrap();
-        card_mut.shares = card_mut.shares.checked_add(shares).unwrap();
+        card_mut.deposited = card_mut
+            .deposited
+            .checked_add(amount)
+            .ok_or(GardenError::MathOverflow)?;
+        card_mut.shares = card_mut
+            .shares
+            .checked_add(shares)
+            .ok_or(GardenError::MathOverflow)?;
 
         msg!("🌾 Deposited {} tokens, minted {} shares!", amount, shares);
         Ok(())
@@ -115,19 +119,22 @@ pub mod crypto_garden {
     pub fn withdraw(ctx: Context<Withdraw>, shares: u64) -> Result<()> {
         require!(!ctx.accounts.garden_state.paused, GardenError::GardenPaused);
         require!(shares > 0, GardenError::ZeroShares);
-        require!(ctx.accounts.garden_state.total_shares > 0, GardenError::VaultEmpty);
+        let vault_balance = ctx.accounts.vault_token_account.amount;
+        require!(
+            ctx.accounts.garden_state.total_shares > 0 && vault_balance > 0,
+            GardenError::VaultEmpty
+        );
         require!(
             ctx.accounts.gardener_card.shares >= shares,
             GardenError::InsufficientShares
         );
+        require!(
+            shares <= ctx.accounts.garden_state.total_shares,
+            GardenError::InsufficientShares
+        );
 
         let garden_state = &ctx.accounts.garden_state;
-
-        // Расчёт возвращаемых токенов: tokens = shares * total_deposited / total_shares
-        let tokens = ((shares as u128)
-            .checked_mul(garden_state.total_deposited as u128)
-            .unwrap()
-            / (garden_state.total_shares as u128)) as u64;
+        let tokens = calculate_withdrawal(shares, vault_balance, garden_state.total_shares)?;
 
         require!(tokens > 0, GardenError::ZeroAmount);
 
@@ -166,12 +173,28 @@ pub mod crypto_garden {
 
         // 3. Обновление состояния
         let garden_mut = &mut ctx.accounts.garden_state;
-        garden_mut.total_deposited = garden_mut.total_deposited.saturating_sub(tokens);
-        garden_mut.total_shares = garden_mut.total_shares.saturating_sub(shares);
+        garden_mut.total_deposited = vault_balance
+            .checked_sub(tokens)
+            .ok_or(GardenError::MathOverflow)?;
+        garden_mut.total_shares = garden_mut
+            .total_shares
+            .checked_sub(shares)
+            .ok_or(GardenError::MathOverflow)?;
 
         let card_mut = &mut ctx.accounts.gardener_card;
-        card_mut.deposited = card_mut.deposited.saturating_sub(tokens);
-        card_mut.shares = card_mut.shares.saturating_sub(shares);
+        card_mut.shares = card_mut
+            .shares
+            .checked_sub(shares)
+            .ok_or(GardenError::MathOverflow)?;
+        card_mut.deposited = if card_mut.shares == 0 {
+            0
+        } else {
+            calculate_withdrawal(
+                card_mut.shares,
+                garden_mut.total_deposited,
+                garden_mut.total_shares,
+            )?
+        };
 
         msg!("🌾 Withdrawn {} tokens, burned {} shares!", tokens, shares);
         Ok(())
@@ -190,7 +213,10 @@ pub mod crypto_garden {
         require!(card.shares == 0, GardenError::HasActiveShares);
         require!(card.deposited == 0, GardenError::HasActiveDeposit);
 
-        msg!("🍂 GardenerCard closed. Rent lamports returned to {}", ctx.accounts.user.key());
+        msg!(
+            "🍂 GardenerCard closed. Rent lamports returned to {}",
+            ctx.accounts.user.key()
+        );
         Ok(())
     }
 
@@ -289,26 +315,40 @@ pub struct Deposit<'info> {
     )]
     pub gardener_card: Account<'info, GardenerCard>,
 
+    #[account(address = garden_state.token_mint)]
     pub token_mint: Box<Account<'info, Mint>>,
 
     #[account(
         mut,
         seeds = [b"garden_tokens", token_mint.key().as_ref()],
-        bump
+        bump,
+        constraint = vault_token_account.key() == garden_state.vault_token_account,
+        token::mint = token_mint,
+        token::authority = garden_state,
     )]
     pub vault_token_account: Box<Account<'info, TokenAccount>>,
 
     #[account(
         mut,
         seeds = [b"share_mint", token_mint.key().as_ref()],
-        bump
+        bump,
+        constraint = share_mint.key() == garden_state.share_mint,
+        mint::authority = garden_state,
     )]
     pub share_mint: Box<Account<'info, Mint>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_account.mint == token_mint.key(),
+        constraint = user_token_account.owner == user.key(),
+    )]
     pub user_token_account: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_share_account.mint == share_mint.key(),
+        constraint = user_share_account.owner == user.key(),
+    )]
     pub user_share_account: Box<Account<'info, TokenAccount>>,
 
     #[account(mut)]
@@ -336,26 +376,40 @@ pub struct Withdraw<'info> {
     )]
     pub gardener_card: Account<'info, GardenerCard>,
 
+    #[account(address = garden_state.token_mint)]
     pub token_mint: Box<Account<'info, Mint>>,
 
     #[account(
         mut,
         seeds = [b"garden_tokens", token_mint.key().as_ref()],
-        bump
+        bump,
+        constraint = vault_token_account.key() == garden_state.vault_token_account,
+        token::mint = token_mint,
+        token::authority = garden_state,
     )]
     pub vault_token_account: Box<Account<'info, TokenAccount>>,
 
     #[account(
         mut,
         seeds = [b"share_mint", token_mint.key().as_ref()],
-        bump
+        bump,
+        constraint = share_mint.key() == garden_state.share_mint,
+        mint::authority = garden_state,
     )]
     pub share_mint: Box<Account<'info, Mint>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_token_account.mint == token_mint.key(),
+        constraint = user_token_account.owner == user.key(),
+    )]
     pub user_token_account: Box<Account<'info, TokenAccount>>,
 
-    #[account(mut)]
+    #[account(
+        mut,
+        constraint = user_share_account.mint == share_mint.key(),
+        constraint = user_share_account.owner == user.key(),
+    )]
     pub user_share_account: Box<Account<'info, TokenAccount>>,
 
     #[account(mut)]
@@ -424,14 +478,14 @@ impl GardenState {
 
 #[account]
 pub struct GardenerCard {
-    pub garden: Pubkey,     // 32
-    pub owner: Pubkey,      // 32
-    pub created_at: i64,    // 8
-    pub deposited: u64,     // 8
-    pub shares: u64,        // 8
-    pub plots_count: u8,    // 1
-    pub level: u8,          // 1
-    pub bump: u8,           // 1
+    pub garden: Pubkey,  // 32
+    pub owner: Pubkey,   // 32
+    pub created_at: i64, // 8
+    pub deposited: u64,  // 8
+    pub shares: u64,     // 8
+    pub plots_count: u8, // 1
+    pub level: u8,       // 1
+    pub bump: u8,        // 1
 }
 
 impl GardenerCard {
@@ -464,4 +518,56 @@ pub enum GardenError {
     VaultEmpty,
     #[msg("Insufficient shares balance in card.")]
     InsufficientShares,
+    #[msg("Arithmetic overflow while calculating or updating vault balances.")]
+    MathOverflow,
+}
+
+fn calculate_shares(amount: u64, total_shares: u64, vault_balance: u64) -> Result<u64> {
+    if total_shares == 0 {
+        return Ok(amount);
+    }
+    require!(vault_balance > 0, GardenError::VaultEmpty);
+
+    let shares = (amount as u128)
+        .checked_mul(total_shares as u128)
+        .ok_or(GardenError::MathOverflow)?
+        / vault_balance as u128;
+
+    u64::try_from(shares).map_err(|_| error!(GardenError::MathOverflow))
+}
+
+fn calculate_withdrawal(shares: u64, vault_balance: u64, total_shares: u64) -> Result<u64> {
+    require!(total_shares > 0, GardenError::VaultEmpty);
+
+    let tokens = (shares as u128)
+        .checked_mul(vault_balance as u128)
+        .ok_or(GardenError::MathOverflow)?
+        / total_shares as u128;
+
+    u64::try_from(tokens).map_err(|_| error!(GardenError::MathOverflow))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{calculate_shares, calculate_withdrawal};
+
+    #[test]
+    fn partial_withdrawal_returns_proportional_vault_tokens() {
+        assert_eq!(calculate_withdrawal(400, 1_000, 1_000).unwrap(), 400);
+    }
+
+    #[test]
+    fn withdrawal_includes_vault_growth() {
+        assert_eq!(calculate_withdrawal(1_000, 1_100, 1_000).unwrap(), 1_100);
+    }
+
+    #[test]
+    fn rejects_new_deposits_if_shares_exist_but_vault_is_empty() {
+        assert!(calculate_shares(1_000, 1_000, 0).is_err());
+    }
+
+    #[test]
+    fn rejects_withdrawal_amount_outside_supported_integer_range() {
+        assert!(calculate_withdrawal(u64::MAX, u64::MAX, 1).is_err());
+    }
 }
