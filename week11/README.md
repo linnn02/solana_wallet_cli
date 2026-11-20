@@ -48,3 +48,14 @@ npm run check-pool
 После каждой успешной стадии скрипт атомарно обновляет `deployments/devnet.json`. Создание можно продолжить после частично успешного запуска `create-tokens`; этапы пула и позиции защищены от случайного повторного создания по уже записанным метаданным. `check-pool` читает Devnet RPC и проверяет владельца пула, а при наличии позиции — владельцев и состояние NFT и personal position.
 
 Подписи транзакций и ссылки Solana Explorer записываются или выводятся после подтверждения. До выполнения команд с `--execute` реальные mint, pool, NFT и подписи отсутствуют: preview не создает адреса и не сообщает об успешном развертывании.
+
+## Проверенные адреса Devnet
+
+Пул и позиция проверены скриптом `npm run check-pool` через Devnet RPC на слоте `527263949`.
+
+- `$SOLBERRY` mint: [GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr](https://explorer.solana.com/address/GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr?cluster=devnet)
+- `$BLOOM` mint: [Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s](https://explorer.solana.com/address/Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s?cluster=devnet)
+- Raydium CLMM pool: [HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG](https://explorer.solana.com/address/HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG?cluster=devnet)
+- Position NFT: [CgYNfyNQS4ppMnAF1TYErUWFdvSLr6ok44AaGsDKoKUW](https://explorer.solana.com/address/CgYNfyNQS4ppMnAF1TYErUWFdvSLr6ok44AaGsDKoKUW?cluster=devnet)
+- Pool creation: [3M8zv7YrRESv7cRPUxaazYa4QkNNy8dNeGeRTqTfYZecqHePrAE3wTS5kG2FVZ8Mrvg41wYeVH9ogtxJyebtvupM](https://explorer.solana.com/tx/3M8zv7YrRESv7cRPUxaazYa4QkNNy8dNeGeRTqTfYZecqHePrAE3wTS5kG2FVZ8Mrvg41wYeVH9ogtxJyebtvupM?cluster=devnet)
+- Position opening: [3R1mfbZ8zBphhJFw5FZ2GxmrgFzvFW6GsXBTEnZcb6hHgwG35DJLr5NwEr5rn4h9s5nTWUtbvcZaPud6jFBQWbt2](https://explorer.solana.com/tx/3R1mfbZ8zBphhJFw5FZ2GxmrgFzvFW6GsXBTEnZcb6hHgwG35DJLr5NwEr5rn4h9s5nTWUtbvcZaPud6jFBQWbt2?cluster=devnet)
