@@ -53,6 +53,8 @@ npm run check-pool
 
 Пул и позиция проверены скриптом `npm run check-pool` через Devnet RPC на слоте `527263949`.
 
+Начальная цена была задана как `1 BLOOM за 1 SOLBERRY`; при проверке текущая цена составляла `1.000026637 BLOOM за SOLBERRY`. Диапазон позиции — тики `-540…540`, то есть примерно `0.947435…1.055482 BLOOM за SOLBERRY` при spacing `60`. Диапазон примерно на 5% вокруг начальной цены оставляет запас для небольших движений Devnet цены, а округление границ согласовано с шагом тиков CLMM.
+
 - `$SOLBERRY` mint: [GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr](https://explorer.solana.com/address/GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr?cluster=devnet)
 - `$BLOOM` mint: [Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s](https://explorer.solana.com/address/Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s?cluster=devnet)
 - Raydium CLMM pool: [HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG](https://explorer.solana.com/address/HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG?cluster=devnet)
