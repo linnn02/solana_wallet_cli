@@ -68,3 +68,20 @@ cargo build-sbf
 cd ../..
 npm run test
 ```
+
+## Проверенные операции Devnet
+
+Исторические подписи ниже подтверждены через Devnet RPC: у каждой `err: null`. Они показывают, что загруженная в Devnet версия Vault выполняла CPI Raydium. Это не подтверждает, что текущий локальный бинарник уже развернут: размер текущей сборки — 880072 байта, а on-chain ProgramData пока содержит 874016 байт.
+
+- Успешный swap `10 BLOOM`: [9FeS9NziD5m5VLMHpkV6UbgBXvbXC5fTJHXYUd4wtoxSC2UbFPYsXNhmhk9ypeaqLaSdXGroFiHAcwUWSRjXASC](https://explorer.solana.com/tx/9FeS9NziD5m5VLMHpkV6UbgBXvbXC5fTJHXYUd4wtoxSC2UbFPYsXNhmhk9ypeaqLaSdXGroFiHAcwUWSRjXASC?cluster=devnet). Транзакция содержит `SwapGardenTokens` и CPI `SwapV2`.
+- Открытие позиции в диапазоне `-540…540`: [4DqqaM6k6ZfRapqca1M2utrNj22E8tVieYfJvUQXLzFoeUGRyiJSBJaRCTBGWEaMYAje2Fnsf5uhtxdDGEH9xcUj](https://explorer.solana.com/tx/4DqqaM6k6ZfRapqca1M2utrNj22E8tVieYfJvUQXLzFoeUGRyiJSBJaRCTBGWEaMYAje2Fnsf5uhtxdDGEH9xcUj?cluster=devnet).
+- Сбор комиссий: [4ehcedBTmHTmGRQ95tMd5PtPweRtuGUvaeMLp8pYtHR3GyAUK31eePAabKAmZbizWLoUM5jxXkSQwg2LgKoBZctn](https://explorer.solana.com/tx/4ehcedBTmHTmGRQ95tMd5PtPweRtuGUvaeMLp8pYtHR3GyAUK31eePAabKAmZbizWLoUM5jxXkSQwg2LgKoBZctn?cluster=devnet). Фактически собрано `0 BLOOM` и `0 SOLBERRY`: после открытия позиции внешний swap для генерации комиссий не проводился.
+- Закрытие позиции: [39YGaHHdybbs7f8LD3m18QBnL9s8X4WWVPEBvysVVhzwSYn5zbfLCmff8Do3pSn8tCanHqb1xwAksRAsocMZp2L2](https://explorer.solana.com/tx/39YGaHHdybbs7f8LD3m18QBnL9s8X4WWVPEBvysVVhzwSYn5zbfLCmff8Do3pSn8tCanHqb1xwAksRAsocMZp2L2?cluster=devnet). По разнице token balances Vault вернулось `9.875973 SOLBERRY` и `9.895695 BLOOM`.
+- Обратный swap `4.987366 SOLBERRY`: [2G4eLkgvonnHcK7LBfTrcGmMNrpRjvDhRDN89FyQFDh4K7LVNpr9JkwNzbNXhfENbvTodJ2jQoL2YXY8C24dsFnn](https://explorer.solana.com/tx/2G4eLkgvonnHcK7LBfTrcGmMNrpRjvDhRDN89FyQFDh4K7LVNpr9JkwNzbNXhfENbvTodJ2jQoL2YXY8C24dsFnn?cluster=devnet).
+
+## Что ещё требуется для полной сдачи недель 12–13
+
+- Нет подтверждённой Devnet-транзакции, отклонённой из-за slippage.
+- Нет нескольких обменов другого кошелька во время открытой позиции; поэтому комиссии по проверенной позиции равны нулю.
+- Нет подтверждённого сценария ребалансировки после выхода цены из диапазона.
+- Нужно обновить Devnet программу до текущей сборки и повторить успешные сценарии на ней. Для обновления не хватает SOL на rent нового буфера программы.
