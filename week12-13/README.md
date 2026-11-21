@@ -45,7 +45,7 @@ sequenceDiagram
    - Делегирование токенов администратору на время CPI и обязательный `revoke` после завершения транзакции.
 
 2. **Инструкция `swap_garden_tokens`**:
-   - Обмен токенов сада через `SwapRouterBaseIn`.
+   - Обмен токенов сада через Raydium CLMM `SwapV2` (`SwapSingleV2`).
    - **Практическое требование**: Лимит на своп не более 50% от текущих свободных средств хранилища (`SwapExceedsLimit`).
 
 3. **Инструкция `collect_garden_fees`**:
@@ -62,11 +62,10 @@ sequenceDiagram
 ## 🚀 Сборка и тестирование
 
 ```bash
-cd week12-13/crypto_garden/programs/crypto_garden
-cargo build-sbf
-
-cd ../..
-npm run test
+cd week12-13/crypto_garden
+cargo +solana-1.43 build --locked --release --target sbf-solana-solana
+NO_DNA=1 anchor idl build -o target/idl/crypto_garden.json
+NO_DNA=1 anchor test --skip-build
 ```
 
 ## Проверенные операции Devnet
