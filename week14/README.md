@@ -50,3 +50,17 @@ npm run dev
 Интерфейс собирается и содержит реальные транзакции Devnet. В Devnet доступны адреса пула и токенов недели 11, а Vault уже инициализирован. Текущий локальный бинарник программы новее версии в Devnet, поэтому для проверки последних изменений нужно сначала обновить программу; локальная сборка сама по себе не подтверждает их выполнение в сети.
 
 Администратор может вызвать обмен в обоих направлениях, открыть и закрыть позицию и собрать комиссии. Перед пользовательским выводом позицию нужно закрыть и обменять второй токен обратно в BLOOM. Подпись операции появляется после подтверждения кошельком и сетью.
+
+## Devnet адреса и схема аккаунтов
+
+- Программа: [7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE](https://explorer.solana.com/address/7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE?cluster=devnet)
+- `GardenState` PDA: [632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E](https://explorer.solana.com/address/632bzDnRtHEfU8eaeVQo9vp942eCr1K3TPTjTJ9dDy4E?cluster=devnet), seed `["garden", BLOOM mint]`.
+- BLOOM mint: [Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s](https://explorer.solana.com/address/Hswh4HpViqRdRjQWBYgqG8x9TCNPyhhJxmyqENTqDk3s?cluster=devnet); SOLBERRY mint: [GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr](https://explorer.solana.com/address/GxrHbPpz4S6nNXkfuM8DkZ24K28iJwRjtDoyoTXfvyRr?cluster=devnet).
+- Vault token accounts: BLOOM [G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r](https://explorer.solana.com/address/G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r?cluster=devnet), SOLBERRY [CnE7KZDK7pG5E6KwKn213uVZreLKmdt8JW6nJLRAHAWd](https://explorer.solana.com/address/CnE7KZDK7pG5E6KwKn213uVZreLKmdt8JW6nJLRAHAWd?cluster=devnet); both are controlled by the `GardenState` PDA.
+- Share mint: [9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p](https://explorer.solana.com/address/9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p?cluster=devnet), with the PDA as mint authority. Each gardener has a separate `GardenerCard` PDA derived from wallet and `GardenState`.
+- Raydium CLMM pool: [HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG](https://explorer.solana.com/address/HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG?cluster=devnet). The Vault position NFT is [5BT3s25kC3omhGLpt7rLEqtG1PPDSh5Q8mwEwqdAqcoM](https://explorer.solana.com/address/5BT3s25kC3omhGLpt7rLEqtG1PPDSh5Q8mwEwqdAqcoM?cluster=devnet); the separate Week 11 wallet-owned NFT is not the Vault position.
+
+## Вклад участников
+
+- **just2alim** — подключение интерфейса к Devnet, операции Vault и интеграция Raydium.
+- **tobijpeg** — запуск Phaser игры, browser polyfill и поддержка дополнительного администратора Vault.
