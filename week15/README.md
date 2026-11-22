@@ -41,11 +41,16 @@
 - Подтверждены: [деплой](https://explorer.solana.com/tx/5tW7bUYn3ShV5cHRnRW93UauqQsnBKDtFkLh5QCo7vropgtciZtrjV1XxN5rort94hWtJJV9Bh5nZYKduhnRfu1j?cluster=devnet), [инициализация Vault](https://explorer.solana.com/tx/5Zs9mKNDtrpx4KUBQxcbEYhX6CcotsLUZiqDkfd4FisS64bBhoxrsTHStc16ZKqWi3Py3BJtpe47Ne7JAtCoiwJv?cluster=devnet), [депозит 100 BLOOM](https://explorer.solana.com/tx/3vda548N7zBoiDS5EU9ivpxaSKKbsn5nZ4KZ44wpFgbbKvbsAcYcJE8DWAjfcA1375MbmFemt68d3zEjTkHA8fQH?cluster=devnet), [обмен 10 BLOOM](https://explorer.solana.com/tx/9FeS9NziD5m5VLMHpkV6UbgBXvbXC5fTJHXYUd4wtoxSC2UbFPYsXNhmhk9ypeaqLaSdXGroFiHAcwUWSRjXASC?cluster=devnet), [открытие позиции Vault](https://explorer.solana.com/tx/4DqqaM6k6ZfRapqca1M2utrNj22E8tVieYfJvUQXLzFoeUGRyiJSBJaRCTBGWEaMYAje2Fnsf5uhtxdDGEH9xcUj?cluster=devnet), [сбор комиссий](https://explorer.solana.com/tx/4ehcedBTmHTmGRQ95tMd5PtPweRtuGUvaeMLp8pYtHR3GyAUK31eePAabKAmZbizWLoUM5jxXkSQwg2LgKoBZctn?cluster=devnet), [закрытие позиции](https://explorer.solana.com/tx/39YGaHHdybbs7f8LD3m18QBnL9s8X4WWVPEBvysVVhzwSYn5zbfLCmff8Do3pSn8tCanHqb1xwAksRAsocMZp2L2?cluster=devnet), [обратный обмен SOLBERRY](https://explorer.solana.com/tx/2G4eLkgvonnHcK7LBfTrcGmMNrpRjvDhRDN89FyQFDh4K7LVNpr9JkwNzbNXhfENbvTodJ2jQoL2YXY8C24dsFnn?cluster=devnet).
 - Обмены и позиция выполнены через программу Vault; диапазон позиции: тики −540…540. Текущий сценарий ещё не полный: вывод долей не подтверждён, отказ транзакции из-за slippage не записан, swap для генерации комиссий с другого кошелька не проводился.
 - Депозит выдал 99 SHARES из 100 BLOOM. Вывод требует сначала вернуть SOLBERRY в BLOOM; лимит swap — не более половины доступного баланса за одну операцию.
+- В подтверждённой транзакции сбора комиссий начислено `0 BLOOM` и `0 SOLBERRY`: до неё не было обменов другого кошелька при открытой позиции. При закрытии позиции Vault получил обратно `9.875973 SOLBERRY` и `9.895695 BLOOM`. Эти суммы рассчитаны по разнице token balances в подтверждённой транзакции.
+- Депозит `99 SHARES` относится к прежнему on-chain бинарнику с комиссией 1%. В текущем исходнике комиссия за депозит удалена, поэтому после обновления программы первый депозит должен выдать 1:1. Сейчас Devnet всё ещё содержит прежний бинарник: on-chain ProgramData `874016` байт, локальная сборка `880072` байт. Для обновления нужен rent нового буфера; кошельку администратора не хватает около `3.33 SOL`.
+- Последняя проверка пула недели 11 показала `1.000026637 BLOOM за SOLBERRY` на слоте `527263949`. Транзакции недели 12 подтверждают обмены, но исторического снимка цены непосредственно до первого обмена нет, поэтому точное изменение цены только из этих транзакций не заявляется.
 
-- Почему share-токенов выдаётся меньше, чем внесено токенов?
-- Кто может распоряжаться средствами в vault?
-- Зачем при обмене задаётся минимум?
-- На чём vault зарабатывает?
+## Ответы на вопросы жюри
+
+- **Почему число share-токенов может отличаться от суммы депозита?** Первый депозит в текущем исходнике выдаёт доли 1:1. После него количество долей рассчитывается по отношению текущего TVL к общему числу долей. Историческая Devnet-программа удерживала комиссию 1%, поэтому в старой транзакции из 100 BLOOM вышло 99 SHARES.
+- **Кто распоряжается средствами Vault?** Администратор запускает операции управления, но токенные счета принадлежат PDA программы `GardenState`; программа подписывает CPI в Raydium. Пользователь сжигает собственные доли при выводе, когда позиция закрыта.
+- **Зачем задавать минимум при обмене?** Это защита от проскальзывания: если фактический output меньше указанного минимума, вся транзакция отменяется.
+- **На чём Vault зарабатывает?** На торговых комиссиях, начисляемых активной CLMM-позиции. В проверенной позиции заработок пока нулевой, поскольку не было торговых обменов во время её открытия.
 
 ## После РК2
 
