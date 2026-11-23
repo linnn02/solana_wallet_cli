@@ -107,3 +107,5 @@ solana program deploy target/deploy/crypto_garden.so --program-id target/deploy/
 ## Интеграционная проверка в localnet
 
 Из каталога `crypto_garden` выполните `anchor test`. Команда собирает программу, запускает локальный валидатор и проверяет реальные инструкции Anchor и CPI Token Program; она не отправляет транзакции в Devnet.
+
+`programs/crypto_garden/Cargo.lock` фиксирует `proc-macro2 1.0.106`, необходимый для корректной генерации IDL с PDA seeds на текущем Rust. Не удаляйте lock-файл.
