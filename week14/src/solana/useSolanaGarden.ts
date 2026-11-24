@@ -19,7 +19,7 @@ import { decodeGardenState, decodeGardenerCard } from "./garden-state.mjs";
 import { parseTokenAmount } from "./amounts.mjs";
 import { encodeInstructionData } from "./instruction-data.mjs";
 import { readDeploymentConfig } from "./deployment-config.mjs";
-import { createSetPausedInstruction } from "./garden-instructions.mjs";
+import { createSetPausedInstruction, createSetSecondaryAdminInstruction } from "./garden-instructions.mjs";
 
 const DEFAULT_PROGRAM_ID = "7PpJ7DWV2npEGKyUbJGnY6NuFoCcEAPD2aMWnmMoVKPE";
 export const PROGRAM_ID = new PublicKey(import.meta.env.VITE_GARDEN_PROGRAM_ID || DEFAULT_PROGRAM_ID);
@@ -45,6 +45,9 @@ export interface WalletGardenState {
   isConfigured: boolean;
   paused: boolean;
   isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  primaryAdminAddress: string | null;
+  secondaryAdminAddress: string | null;
   hasActivePosition: boolean;
   programDeployed: boolean;
   setupMessage: string | null;
@@ -65,6 +68,7 @@ export interface WalletGardenState {
   canInitialize: boolean;
   initializeVault: () => Promise<boolean>;
   setVaultPaused: (paused: boolean) => Promise<boolean>;
+  setSecondaryAdmin: (address: string) => Promise<boolean>;
 }
 
 type GardenAddresses = {
@@ -107,6 +111,9 @@ export function useSolanaGarden(): WalletGardenState {
   const [totalShares, setTotalShares] = useState(0);
   const [paused, setPaused] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
+  const [primaryAdminAddress, setPrimaryAdminAddress] = useState<string | null>(null);
+  const [secondaryAdminAddress, setSecondaryAdminAddress] = useState<string | null>(null);
   const [hasActivePosition, setHasActivePosition] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
   const [programDeployed, setProgramDeployed] = useState(false);
@@ -145,6 +152,9 @@ export function useSolanaGarden(): WalletGardenState {
       setSolBalance(0);
       setPaused(false);
       setIsAdmin(false);
+      setIsPrimaryAdmin(false);
+      setPrimaryAdminAddress(null);
+      setSecondaryAdminAddress(null);
       setHasActivePosition(false);
       setIsConfigured(false);
       setProgramDeployed(false);
@@ -176,6 +186,9 @@ export function useSolanaGarden(): WalletGardenState {
         setSolBalance(solLamports / LAMPORTS_PER_SOL);
         setPaused(false);
         setIsAdmin(false);
+        setIsPrimaryAdmin(false);
+        setPrimaryAdminAddress(null);
+        setSecondaryAdminAddress(null);
         setHasActivePosition(false);
         setProgramDeployed(deployed);
         setIsConfigured(false);
@@ -207,7 +220,13 @@ export function useSolanaGarden(): WalletGardenState {
       setTvl(asTokenUiAmount(garden.totalDeposited, bloomDecimals));
       setTotalShares(asTokenUiAmount(garden.totalShares, shareDecimals));
       setPaused(garden.paused);
-      setIsAdmin(new PublicKey(garden.admin).equals(publicKey) || new PublicKey(garden.secondaryAdmin).equals(publicKey));
+      const primaryAdmin = new PublicKey(garden.admin);
+      const secondaryAdmin = new PublicKey(garden.secondaryAdmin);
+      const isPrimary = primaryAdmin.equals(publicKey);
+      setIsPrimaryAdmin(isPrimary);
+      setPrimaryAdminAddress(primaryAdmin.toBase58());
+      setSecondaryAdminAddress(secondaryAdmin.equals(PublicKey.default) ? null : secondaryAdmin.toBase58());
+      setIsAdmin(isPrimary || secondaryAdmin.equals(publicKey));
       setHasActivePosition(!new PublicKey(garden.positionNftMint).equals(PublicKey.default));
       setProgramDeployed(true);
       setSetupMessage(null);
@@ -351,7 +370,9 @@ export function useSolanaGarden(): WalletGardenState {
     try {
       const rawShares = parseTokenAmount(shares, 6);
       const cardInfo = await connection.getAccountInfo(addresses.card, "confirmed");
-      if (!cardInfo || !cardInfo.owner.equals(programId)) throw new Error("GardenerCard не найдена в Devnet.");
+      if (!cardInfo || !cardInfo.owner.equals(programId)) {
+        throw new Error("Для этого кошелька ещё нет GardenerCard. Внесите BLOOM, чтобы создать карточку и получить SHARES.");
+      }
       const card = decodeGardenerCard(cardInfo.data);
       if (rawShares > card.shares) throw new Error("Недостаточно shares в карточке садовода.");
       const shareBalance = await connection.getTokenAccountBalance(addresses.userShares, "confirmed");
@@ -465,6 +486,29 @@ export function useSolanaGarden(): WalletGardenState {
     return sendAndConfirm(transaction, nextPaused ? "Vault приостановлен в Devnet." : "Vault возобновлён в Devnet.");
   }, [bloomMint, connected, isAdmin, isConfigured, programId, publicKey, secondMint, sendAndConfirm]);
 
+  const setSecondaryAdmin = useCallback(async (address: string): Promise<boolean> => {
+    if (!connected || !publicKey || !bloomMint || !secondMint || !isConfigured || !isPrimaryAdmin) {
+      setTxState("error");
+      setTxMessage("Назначить второго администратора может только основной администратор настроенного Vault.");
+      return false;
+    }
+    try {
+      const secondaryAdmin = new PublicKey(address.trim());
+      const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint);
+      const instruction = createSetSecondaryAdminInstruction({
+        programId,
+        gardenState: addresses.garden,
+        admin: publicKey,
+        secondaryAdmin,
+      });
+      return sendAndConfirm(new Transaction().add(instruction), "Второй администратор назначен в Devnet.");
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось назначить второго администратора.");
+      return false;
+    }
+  }, [bloomMint, connected, isConfigured, isPrimaryAdmin, programId, publicKey, secondMint, sendAndConfirm]);
+
   const addHarvestedBloom = useCallback((_amount: number) => {
     // Phaser harvest inventory is local game state; it does not change SPL balances.
   }, []);
@@ -549,6 +593,9 @@ export function useSolanaGarden(): WalletGardenState {
     isConfigured: isConfigured && !!bloomMint && !!secondMint,
     paused,
     isAdmin,
+    isPrimaryAdmin,
+    primaryAdminAddress,
+    secondaryAdminAddress,
     hasActivePosition,
     programDeployed,
     setupMessage,
@@ -569,5 +616,6 @@ export function useSolanaGarden(): WalletGardenState {
     canInitialize: connected && !!bloomMint && !!secondMint && programDeployed && !isConfigured,
     initializeVault,
     setVaultPaused,
+    setSecondaryAdmin,
   };
 }
