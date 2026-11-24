@@ -3,6 +3,9 @@ import { Shield, PauseCircle, PlayCircle, RefreshCw, Award, Activity } from "luc
 
 interface AdminPanelProps {
   isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  primaryAdminAddress: string | null;
+  secondaryAdminAddress: string | null;
   isPaused: boolean;
   totalFees: number;
   activePositions: number;
@@ -11,10 +14,14 @@ interface AdminPanelProps {
   onRebalanceCLMM: () => void;
   onOpenPosition: () => void;
   onClosePosition: () => void;
+  onSetSecondaryAdmin: (address: string) => Promise<boolean>;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   isAdmin,
+  isPrimaryAdmin,
+  primaryAdminAddress,
+  secondaryAdminAddress,
   isPaused,
   totalFees,
   activePositions,
@@ -23,10 +30,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onRebalanceCLMM,
   onOpenPosition,
   onClosePosition,
+  onSetSecondaryAdmin,
 }) => {
   const [loading, setLoading] = useState(false);
+  const [secondaryAdminInput, setSecondaryAdminInput] = useState("");
 
-  const handleAction = async (action: () => void) => {
+  const handleAction = async (action: () => void | Promise<unknown>) => {
     setLoading(true);
     try {
       await action();
@@ -74,6 +83,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             Devnet
           </div>
         </div>
+      </div>
+
+      <div className="mb-4 rounded-xl border border-[#1d3b25] bg-[#0b150d] p-3 text-xs text-gray-300">
+        <p className="font-semibold text-amber-200">Основной администратор</p>
+        <p className="mt-1 break-all font-mono">{primaryAdminAddress ?? "Состояние Vault загружается"}</p>
+        <p className="mt-3 font-semibold text-amber-200">Второй администратор</p>
+        <p className="mt-1 break-all font-mono">{secondaryAdminAddress ?? "Не назначен"}</p>
+        {isPrimaryAdmin && (
+          <form
+            className="mt-3 flex flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleAction(async () => {
+                await onSetSecondaryAdmin(secondaryAdminInput);
+              });
+            }}
+          >
+            <input
+              aria-label="Адрес второго администратора"
+              autoComplete="off"
+              className="min-w-0 flex-1 rounded-lg border border-[#31533a] bg-[#07100a] px-3 py-2 font-mono text-xs text-white outline-none focus:border-amber-400"
+              onChange={(event) => setSecondaryAdminInput(event.target.value)}
+              placeholder="Публичный адрес Solana"
+              value={secondaryAdminInput}
+            />
+            <button
+              className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 disabled:opacity-40"
+              disabled={loading || !secondaryAdminInput.trim()}
+              type="submit"
+            >
+              Назначить адрес
+            </button>
+          </form>
+        )}
+        {isPrimaryAdmin && <p className="mt-2 text-gray-400">Подтвердите транзакцию основным кошельком. Он останется главным администратором.</p>}
       </div>
 
       <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">

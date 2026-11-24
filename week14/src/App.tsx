@@ -106,6 +106,9 @@ function GardenGameApp() {
             <button onClick={() => setIsAdminOpen(false)} className="mb-2 rounded-lg border border-amber-400/50 bg-[#241a16] px-4 py-2 text-sm font-bold text-amber-200">Закрыть управление</button>
             <AdminPanel
               isAdmin={walletData.isAdmin}
+              isPrimaryAdmin={walletData.isPrimaryAdmin}
+              primaryAdminAddress={walletData.primaryAdminAddress}
+              secondaryAdminAddress={walletData.secondaryAdminAddress}
               isPaused={walletData.paused}
               totalFees={walletData.totalFeesHarvested}
               activePositions={walletData.hasActivePosition ? 1 : 0}
@@ -114,6 +117,7 @@ function GardenGameApp() {
               onRebalanceCLMM={() => void walletData.rebalancePosition()}
               onOpenPosition={() => void walletData.openPosition()}
               onClosePosition={() => void walletData.closePosition()}
+              onSetSecondaryAdmin={walletData.setSecondaryAdmin}
             />
             {walletData.txMessage && <p role="status" className="mt-2 rounded-xl bg-[#161616] p-3 text-sm text-white">{walletData.txMessage}</p>}
           </div>
