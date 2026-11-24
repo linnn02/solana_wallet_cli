@@ -315,6 +315,9 @@ export function useSolanaGarden(): WalletGardenState {
       const decimals = mintInfo.data.readUInt8(44);
       const rawAmount = parseTokenAmount(amount, decimals);
       if (rawAmount < 100n) throw new Error("Сумма депозита ниже минимального порога программы.");
+      const userBloomAccount = await connection.getAccountInfo(addresses.userBloom, "confirmed");
+      if (!userBloomAccount) throw new Error("На этом кошельке пока нет BLOOM. Сначала получите BLOOM в Devnet, затем внесите депозит.");
+      if (!userBloomAccount.owner.equals(TOKEN_PROGRAM_ID)) throw new Error("Счёт BLOOM принадлежит другой программе.");
       const userTokenBalance = await connection.getTokenAccountBalance(addresses.userBloom, "confirmed");
       if (rawAmount > BigInt(userTokenBalance.value.amount)) throw new Error("Недостаточно BLOOM на кошельке.");
       const transaction = new Transaction();
@@ -375,6 +378,9 @@ export function useSolanaGarden(): WalletGardenState {
       }
       const card = decodeGardenerCard(cardInfo.data);
       if (rawShares > card.shares) throw new Error("Недостаточно shares в карточке садовода.");
+      const userShareAccount = await connection.getAccountInfo(addresses.userShares, "confirmed");
+      if (!userShareAccount) throw new Error("У этого кошелька нет SHARES для вывода. Сначала внесите BLOOM в Vault.");
+      if (!userShareAccount.owner.equals(TOKEN_PROGRAM_ID)) throw new Error("Счёт SHARES принадлежит другой программе.");
       const shareBalance = await connection.getTokenAccountBalance(addresses.userShares, "confirmed");
       if (rawShares > BigInt(shareBalance.value.amount)) throw new Error("Недостаточно share-токенов в кошельке.");
       const transaction = new Transaction().add(new TransactionInstruction({
