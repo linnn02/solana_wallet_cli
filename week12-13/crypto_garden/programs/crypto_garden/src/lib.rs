@@ -85,6 +85,15 @@ pub mod crypto_garden {
         Ok(())
     }
 
+    pub fn set_administrators(ctx: Context<SetSecondaryAdmin>, secondary: Pubkey) -> Result<()> {
+        let primary = ctx.accounts.secondary_admin.key();
+        require!(primary != Pubkey::default() && secondary != primary, CryptoGardenError::Unauthorized);
+        let garden = &mut ctx.accounts.garden_state;
+        garden.admin = primary;
+        garden.secondary_admin = secondary;
+        Ok(())
+    }
+
     pub fn deposit(ctx: Context<DepositHarvest>, amount: u64) -> Result<()> {
         let garden = &ctx.accounts.garden_state;
         require!(!garden.paused, CryptoGardenError::GardenPaused);
