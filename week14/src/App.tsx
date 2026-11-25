@@ -28,6 +28,10 @@ function GardenGameApp() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [activeHotbarSlot, setActiveHotbarSlot] = useState(2); // по умолчанию семена
 
+  useEffect(() => {
+    gameInstance?.events.emit("hotbar-slot-changed", activeHotbarSlot);
+  }, [activeHotbarSlot, gameInstance]);
+
   const walletDataRef = React.useRef(walletData);
   walletDataRef.current = walletData;
 
@@ -105,6 +109,8 @@ function GardenGameApp() {
           <div className="w-full max-w-3xl">
             <button onClick={() => setIsAdminOpen(false)} className="mb-2 rounded-lg border border-amber-400/50 bg-[#241a16] px-4 py-2 text-sm font-bold text-amber-200">Закрыть управление</button>
             <AdminPanel
+              positionSettings={walletData.positionSettings}
+              onPositionSettingsChange={walletData.setPositionSettings}
               isAdmin={walletData.isAdmin}
               isPrimaryAdmin={walletData.isPrimaryAdmin}
               primaryAdminAddress={walletData.primaryAdminAddress}
@@ -112,11 +118,11 @@ function GardenGameApp() {
               isPaused={walletData.paused}
               totalFees={walletData.totalFeesHarvested}
               activePositions={walletData.hasActivePosition ? 1 : 0}
-              onTogglePause={() => void walletData.setVaultPaused(!walletData.paused)}
-              onCollectFees={() => void walletData.collectFees()}
-              onRebalanceCLMM={() => void walletData.rebalancePosition()}
-              onOpenPosition={() => void walletData.openPosition()}
-              onClosePosition={() => void walletData.closePosition()}
+              onTogglePause={() => walletData.setVaultPaused(!walletData.paused)}
+              onCollectFees={() => walletData.collectFees()}
+              onRebalanceCLMM={() => walletData.rebalancePosition()}
+              onOpenPosition={() => walletData.openPosition()}
+              onClosePosition={() => walletData.closePosition()}
               onSetSecondaryAdmin={walletData.setSecondaryAdmin}
             />
             {walletData.txMessage && <p role="status" className="mt-2 rounded-xl bg-[#161616] p-3 text-sm text-white">{walletData.txMessage}</p>}

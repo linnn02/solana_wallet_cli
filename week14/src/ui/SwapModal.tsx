@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PositionSettingsForm } from "../components/PositionSettingsForm";
 import { WalletGardenState } from "../solana/useSolanaGarden";
 
 interface SwapModalProps {
@@ -14,7 +15,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-sans select-none">
-      <div className="relative w-full max-w-md bg-[#251733] border-4 border-[#528aae] rounded-2xl p-6 text-white shadow-2xl">
+      <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#251733] border-4 border-[#528aae] rounded-2xl p-6 text-white shadow-2xl">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-[#213547] border border-[#64b5f6] rounded-lg text-cyan-200 hover:text-white hover:bg-[#2b445c] transition-colors"
@@ -36,6 +37,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose, walletDat
             </label>
             <p className="text-xs text-cyan-300">Минимальная сумма получения рассчитывается по текущей цене пула с допуском проскальзывания 1%.</p>
             <button onClick={() => void walletData.swapTokens(direction, Number(amount))} disabled={(Number(amount) || 0) <= 0 || walletData.txState === "signing" || walletData.txState === "confirming"} className="w-full rounded-lg border border-cyan-400 bg-[#203a4f] p-2 font-bold text-cyan-100 disabled:opacity-40">Обменять</button>
+            <PositionSettingsForm value={walletData.positionSettings} onChange={walletData.setPositionSettings} disabled={walletData.txState === "signing" || walletData.txState === "confirming"} />
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => void walletData.openPosition()} disabled={walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-emerald-500/60 p-2 text-xs text-emerald-200 disabled:opacity-40">Открыть позицию</button>
               <button onClick={() => void walletData.closePosition()} disabled={!walletData.hasActivePosition || walletData.txState === "signing" || walletData.txState === "confirming"} className="rounded-lg border border-amber-500/60 p-2 text-xs text-amber-200 disabled:opacity-40">Закрыть позицию</button>

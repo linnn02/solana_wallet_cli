@@ -1,7 +1,11 @@
 import React, { useState } from "react";
+import { PositionSettingsForm } from "./PositionSettingsForm";
+import type { PositionSettings } from "../solana/useSolanaGarden";
 import { Shield, PauseCircle, PlayCircle, RefreshCw, Award, Activity } from "lucide-react";
 
 interface AdminPanelProps {
+  positionSettings: PositionSettings;
+  onPositionSettingsChange: (settings: PositionSettings) => void;
   isAdmin: boolean;
   isPrimaryAdmin: boolean;
   primaryAdminAddress: string | null;
@@ -9,15 +13,17 @@ interface AdminPanelProps {
   isPaused: boolean;
   totalFees: number;
   activePositions: number;
-  onTogglePause: () => void;
-  onCollectFees: () => void;
-  onRebalanceCLMM: () => void;
-  onOpenPosition: () => void;
-  onClosePosition: () => void;
+  onTogglePause: () => Promise<boolean>;
+  onCollectFees: () => Promise<boolean>;
+  onRebalanceCLMM: () => Promise<boolean>;
+  onOpenPosition: () => Promise<boolean>;
+  onClosePosition: () => Promise<boolean>;
   onSetSecondaryAdmin: (address: string) => Promise<boolean>;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
+  positionSettings,
+  onPositionSettingsChange,
   isAdmin,
   isPrimaryAdmin,
   primaryAdminAddress,
@@ -40,7 +46,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       await action();
     } finally {
-      setTimeout(() => setLoading(false), 500);
+      setLoading(false);
     }
   };
 
@@ -120,6 +126,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {isPrimaryAdmin && <p className="mt-2 text-gray-400">Подтвердите транзакцию основным кошельком. Он останется главным администратором.</p>}
       </div>
 
+      <PositionSettingsForm value={positionSettings} onChange={onPositionSettingsChange} disabled={loading} />
       <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">
         <button
           onClick={() => handleAction(onOpenPosition)}

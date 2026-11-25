@@ -59,6 +59,7 @@ npm run dev
 - Vault token accounts: BLOOM [G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r](https://explorer.solana.com/address/G1NpTKoVqBCjxMC6s3jcnRMPFMkpfAu7pVsaoUS91Q1r?cluster=devnet), SOLBERRY [CnE7KZDK7pG5E6KwKn213uVZreLKmdt8JW6nJLRAHAWd](https://explorer.solana.com/address/CnE7KZDK7pG5E6KwKn213uVZreLKmdt8JW6nJLRAHAWd?cluster=devnet); both are controlled by the `GardenState` PDA.
 - Share mint: [9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p](https://explorer.solana.com/address/9r35Cn7eKGUY3KgYfJEakWx9EhtomhCh3bEff8FdTc7p?cluster=devnet), with the PDA as mint authority. Each gardener has a separate `GardenerCard` PDA derived from wallet and `GardenState`.
 - Raydium CLMM pool: [HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG](https://explorer.solana.com/address/HFTHjhKLhgMK2Au8QM1DVyLGxMPbV1zsWH7FhFmtpReG?cluster=devnet). The Vault position NFT is [5BT3s25kC3omhGLpt7rLEqtG1PPDSh5Q8mwEwqdAqcoM](https://explorer.solana.com/address/5BT3s25kC3omhGLpt7rLEqtG1PPDSh5Q8mwEwqdAqcoM?cluster=devnet); the separate Week 11 wallet-owned NFT is not the Vault position.
+- Current Vault administrators: primary `4kaVhCsHRMhXcBpBG1hCkxjZ43SS5C2wqcT47iFhdMQq`, secondary `GKrPvGKS6H4CXxjD53VKmgfzkGE4sJxpvMrQ7z8cNv8m`. BLOOM mint authority was transferred to the primary wallet in [this Devnet transaction](https://explorer.solana.com/tx/YcNqaNyR41bAag2dRXRhLscgJVpaspmBtqGrPoYtUsCisBCCWZhp6ryCD582AumQkEznGaEsw4E8VHTiYFUtd6t?cluster=devnet).
 
 ## Вклад участников
 
