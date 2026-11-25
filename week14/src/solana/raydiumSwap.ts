@@ -12,7 +12,7 @@ export async function buildVaultSwap(c: VaultContext, input: "BLOOM" | "SOLBERRY
   const mintOut = bloomIn ? c.secondMint : c.bloomMint;
   const inputA = mintIn.equals(pool.mintA);
   const raw = parseTokenAmount(amount, inputA ? pool.mintDecimalsA : pool.mintDecimalsB);
-  if (raw > (bloomIn ? v.bloom.amount : v.second.amount) / 2n) throw new Error("За один обмен можно использовать до половины баланса хранилища.");
+  if (raw > (bloomIn ? v.bloom.amount : v.second.amount)) throw new Error("Сумма обмена превышает баланс хранилища.");
   const sdk = await Raydium.load({ connection: c.connection, cluster: "devnet", disableFeatureCheck: true, disableLoadToken: true, urlConfigs: DEV_API_URLS });
   const [market, epochInfo] = await Promise.all([sdk.clmm.getPoolInfoFromRpc(c.poolId.toBase58()), c.connection.getEpochInfo("confirmed")]);
   const blockTimestamp = await c.connection.getBlockTime(epochInfo.absoluteSlot);

@@ -7,6 +7,7 @@ export interface CropPlot {
   watered: boolean;
   waterLevel: number; // 0 to 100
   growthProgress: number; // 0 to 100
+  planted?: boolean;
 }
 
 export class CropManager {
@@ -21,7 +22,10 @@ export class CropManager {
     const saved = localStorage.getItem("cryptogarden_plots_v3");
     if (saved) {
       try {
-        this.plots = JSON.parse(saved);
+        this.plots = JSON.parse(saved).map((plot: CropPlot) => ({
+          ...plot,
+          planted: plot.planted ?? (plot.stage > 0 || plot.watered || plot.growthProgress > 0),
+        }));
         return;
       } catch (e) {
         console.warn("Could not load saved plots, resetting to default", e);
@@ -69,7 +73,7 @@ export class CropManager {
 
   waterPlot(id: number): boolean {
     const plot = this.plots.find((p) => p.id === id);
-    if (!plot) return false;
+    if (!plot || !plot.planted) return false;
     plot.watered = true;
     plot.waterLevel = 100;
     this.saveState();
@@ -78,9 +82,11 @@ export class CropManager {
 
   plantSeed(id: number, cropType = 0): boolean {
     const plot = this.plots.find((p) => p.id === id);
-    if (!plot) return false;
+    if (!plot || plot.planted || plot.stage !== 0) return false;
+    plot.planted = true;
     plot.cropType = cropType;
     plot.stage = 0;
+    plot.planted = false;
     plot.growthProgress = 0;
     plot.watered = false;
     plot.waterLevel = 50;
@@ -109,7 +115,7 @@ export class CropManager {
   updateGrowth() {
     let changed = false;
     this.plots.forEach((p) => {
-      if (p.stage < 3) {
+      if (p.planted && p.stage < 3) {
         const speed = p.watered ? 2 : 0.5;
         p.growthProgress = Math.min(100, p.growthProgress + speed);
         if (p.growthProgress >= 100) {

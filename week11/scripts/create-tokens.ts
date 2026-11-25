@@ -36,12 +36,12 @@ async function main(): Promise<void> {
     ? loadDeployment()
     : {
         network: "devnet",
-        creator: payer.publicKey.toBase58(),
+        operator: payer.publicKey.toBase58(),
         createdAt: new Date().toISOString(),
         tokens: [],
       };
-  if (deployment.creator !== payer.publicKey.toBase58()) {
-    throw new Error(`Deployment belongs to ${deployment.creator}; run with that wallet or use a separate checkout/config`);
+  if (deployment.operator !== payer.publicKey.toBase58()) {
+    throw new Error(`Deployment is configured for ${deployment.operator}; use that wallet or a separate checkout/config`);
   }
   if (deployment.tokens.length >= 2) {
     throw new Error(`Both test token mints are already recorded in ${deploymentPath}`);

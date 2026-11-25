@@ -96,18 +96,19 @@ pub mod crypto_garden {
 
     pub fn deposit(ctx: Context<DepositHarvest>, amount: u64) -> Result<()> {
         let garden = &ctx.accounts.garden_state;
+        require!(garden.active_positions_count == 0 && ctx.accounts.second_vault_token_account.amount == 0, CryptoGardenError::UnsettledAssets);
         require!(!garden.paused, CryptoGardenError::GardenPaused);
         require!(
             amount >= MIN_DEPOSIT_AMOUNT,
             CryptoGardenError::DepositTooSmall
         );
 
-        let shares_to_mint = if garden.total_shares == 0 || garden.total_deposited == 0 {
+        let shares_to_mint = if garden.total_shares == 0 {
             amount
         } else {
             (amount as u128)
                 .checked_mul(garden.total_shares as u128)
-                .and_then(|v| v.checked_div(garden.total_deposited as u128))
+                .and_then(|v| v.checked_div(ctx.accounts.vault_token_account.amount as u128))
                 .and_then(|v| u64::try_from(v).ok())
                 .ok_or(CryptoGardenError::MathOverflow)?
         };
@@ -144,8 +145,7 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden
-            .total_deposited
+        garden.total_deposited = ctx.accounts.vault_token_account.amount
             .checked_add(amount)
             .ok_or(CryptoGardenError::MathOverflow)?;
         garden.total_shares = garden
@@ -171,13 +171,14 @@ pub mod crypto_garden {
         require!(shares_to_burn > 0, CryptoGardenError::ZeroShares);
 
         let garden = &ctx.accounts.garden_state;
+        require!(garden.active_positions_count == 0 && ctx.accounts.second_vault_token_account.amount == 0, CryptoGardenError::UnsettledAssets);
         require!(!garden.paused, CryptoGardenError::GardenPaused);
         require!(
             garden.active_positions_count == 0,
             CryptoGardenError::PositionActive
         );
         require!(
-            garden.total_shares > 0 && garden.total_deposited > 0,
+            garden.total_shares > 0 && ctx.accounts.vault_token_account.amount > 0,
             CryptoGardenError::VaultEmpty
         );
 
@@ -188,7 +189,7 @@ pub mod crypto_garden {
         );
 
         let tokens_out = (shares_to_burn as u128)
-            .checked_mul(garden.total_deposited as u128)
+            .checked_mul(ctx.accounts.vault_token_account.amount as u128)
             .and_then(|v| v.checked_div(garden.total_shares as u128))
             .and_then(|v| u64::try_from(v).ok())
             .ok_or(CryptoGardenError::MathOverflow)?;
@@ -225,8 +226,7 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden
-            .total_deposited
+        garden.total_deposited = ctx.accounts.vault_token_account.amount
             .checked_sub(tokens_out)
             .ok_or(CryptoGardenError::MathOverflow)?;
         garden.total_shares = garden
@@ -257,18 +257,19 @@ pub mod crypto_garden {
         require!(shares > 0, CryptoGardenError::ZeroShares);
 
         let garden = &ctx.accounts.garden_state;
+        require!(garden.active_positions_count == 0 && ctx.accounts.second_vault_token_account.amount == 0, CryptoGardenError::UnsettledAssets);
         require!(!garden.paused, CryptoGardenError::GardenPaused);
         require!(
             garden.active_positions_count == 0,
             CryptoGardenError::PositionActive
         );
         require!(
-            garden.total_shares > 0 && garden.total_deposited > 0,
+            garden.total_shares > 0 && ctx.accounts.vault_token_account.amount > 0,
             CryptoGardenError::VaultEmpty
         );
 
         let tokens_out = (shares as u128)
-            .checked_mul(garden.total_deposited as u128)
+            .checked_mul(ctx.accounts.vault_token_account.amount as u128)
             .and_then(|v| v.checked_div(garden.total_shares as u128))
             .and_then(|v| u64::try_from(v).ok())
             .ok_or(CryptoGardenError::MathOverflow)?;
@@ -305,8 +306,7 @@ pub mod crypto_garden {
         )?;
 
         let garden = &mut ctx.accounts.garden_state;
-        garden.total_deposited = garden
-            .total_deposited
+        garden.total_deposited = ctx.accounts.vault_token_account.amount
             .checked_sub(tokens_out)
             .ok_or(CryptoGardenError::MathOverflow)?;
         garden.total_shares = garden
@@ -554,6 +554,9 @@ pub struct DepositHarvest<'info> {
     pub gardener: Signer<'info>,
 
     pub token_program: Program<'info, Token>,
+    #[account(address = garden_state.second_vault_token_account, token::mint = garden_state.second_mint, token::authority = garden_state)]
+    pub second_vault_token_account: Box<Account<'info, TokenAccount>>,
+
 }
 
 #[derive(Accounts)]
@@ -605,6 +608,9 @@ pub struct WithdrawHarvest<'info> {
     pub gardener: Signer<'info>,
 
     pub token_program: Program<'info, Token>,
+    #[account(address = garden_state.second_vault_token_account, token::mint = garden_state.second_mint, token::authority = garden_state)]
+    pub second_vault_token_account: Box<Account<'info, TokenAccount>>,
+
 }
 
 #[derive(Accounts)]
@@ -656,6 +662,9 @@ pub struct WithdrawAllHarvest<'info> {
     pub gardener: Signer<'info>,
 
     pub token_program: Program<'info, Token>,
+    #[account(address = garden_state.second_vault_token_account, token::mint = garden_state.second_mint, token::authority = garden_state)]
+    pub second_vault_token_account: Box<Account<'info, TokenAccount>>,
+
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -746,6 +755,7 @@ impl GardenerCard {
 
 #[error_code]
 pub enum CryptoGardenError {
+
     #[msg("Сумма не может быть нулевой")]
     ZeroAmount,
     #[msg("Депозит меньше минимального порога (100)")]
@@ -794,4 +804,7 @@ pub enum CryptoGardenError {
     InvalidVaultAccount,
     #[msg("Token vault аккаунты не принадлежат указанному пулу")]
     InvalidPoolVault,
+    #[msg("Close the position and convert the second token back before depositing or withdrawing.")]
+    UnsettledAssets,
+
 }

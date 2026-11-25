@@ -40,7 +40,7 @@ export interface PositionDeployment {
 
 export interface DevnetDeployment {
   network: "devnet";
-  creator: string;
+  operator: string;
   createdAt: string;
   tokens: TokenDeployment[];
   pool?: PoolDeployment;

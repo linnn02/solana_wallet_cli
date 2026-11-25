@@ -20,6 +20,7 @@ export class FarmScene extends Phaser.Scene {
   private targetPoint: Phaser.Math.Vector2 | null = null;
   private isMovingToTarget = false;
   private lastStepTime = 0;
+  private selectedCropType = 0;
 
   // Интерактивные объекты и подсказки
   private interactPromptContainer!: Phaser.GameObjects.Container;
@@ -55,6 +56,9 @@ export class FarmScene extends Phaser.Scene {
 
   create() {
     try {
+      this.game.events.on("hotbar-slot-changed", (slot: number) => {
+        if (slot >= 2 && slot <= 5) this.selectedCropType = slot - 2;
+      });
       this.createAnimations();
       this.buildWorld();
       this.createPlayer();
@@ -543,8 +547,12 @@ export class FarmScene extends Phaser.Scene {
 
         this.syncCropSprites();
       }
+    } else if (!plot.planted) {
+      if (cropManager.plantSeed(plot.id, this.selectedCropType)) {
+        sound.playHarvest();
+        this.syncCropSprites();
+      }
     } else if (!plot.watered) {
-      // Полив
       cropManager.waterPlot(plot.id);
       sound.playWater();
       this.syncCropSprites();

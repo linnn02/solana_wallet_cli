@@ -34,7 +34,16 @@ const IX = {
 
 export type TxState = "idle" | "signing" | "confirming" | "success" | "error";
 
+export interface PositionSettings {
+  tickLower: string;
+  tickUpper: string;
+  maxBloom: string;
+  maxSolberry: string;
+}
+
 export interface WalletGardenState {
+  positionSettings: PositionSettings;
+  setPositionSettings: (settings: PositionSettings) => void;
   connected: boolean;
   solBalance: number;
   bloomBalance: number;
@@ -100,6 +109,7 @@ function asTokenUiAmount(raw: bigint, decimals: number): number {
 export function useSolanaGarden(): WalletGardenState {
   const { connection } = useConnection();
   const { publicKey, connected, sendTransaction } = useWallet();
+  const [positionSettings, setPositionSettings] = useState<PositionSettings>({ tickLower: "-540", tickUpper: "540", maxBloom: "10", maxSolberry: "10" });
   const [programId, setProgramId] = useState(PROGRAM_ID);
   const [bloomMint, setBloomMint] = useState<PublicKey | null>(ENV_BLOOM_MINT);
   const [secondMint, setSecondMint] = useState<PublicKey | null>(ENV_SECOND_MINT);
@@ -347,6 +357,7 @@ export function useSolanaGarden(): WalletGardenState {
           { pubkey: addresses.userShares, isSigner: false, isWritable: true },
           { pubkey: publicKey!, isSigner: true, isWritable: true },
           { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+          { pubkey: addresses.secondVault, isSigner: false, isWritable: false },
         ],
         data: encodeInstructionData(IX.deposit, [{ type: "u64", value: rawAmount }]),
       }));
@@ -394,6 +405,7 @@ export function useSolanaGarden(): WalletGardenState {
           { pubkey: addresses.userShares, isSigner: false, isWritable: true },
           { pubkey: publicKey!, isSigner: true, isWritable: true },
           { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+          { pubkey: addresses.secondVault, isSigner: false, isWritable: false },
         ],
         data: encodeInstructionData(IX.withdraw, [{ type: "u64", value: rawShares }]),
       }));
@@ -519,6 +531,17 @@ export function useSolanaGarden(): WalletGardenState {
     // Phaser harvest inventory is local game state; it does not change SPL balances.
   }, []);
 
+  const positionLimits = useCallback(() => {
+    const tickLower = Number(positionSettings.tickLower);
+    const tickUpper = Number(positionSettings.tickUpper);
+    if (!positionSettings.tickLower.trim() || !positionSettings.tickUpper.trim() || !Number.isInteger(tickLower) || !Number.isInteger(tickUpper) || tickLower >= tickUpper) throw new Error("Укажите целые тики: нижний меньше верхнего.");
+    for (const amount of [positionSettings.maxBloom, positionSettings.maxSolberry]) {
+      if (!/^\d+(?:\.\d{1,6})?$/.test(amount.trim())) throw new Error("Максимумы токенов должны быть неотрицательными числами с точностью до 6 знаков.");
+    }
+    if (Number(positionSettings.maxBloom) === 0 && Number(positionSettings.maxSolberry) === 0) throw new Error("Укажите ненулевой максимум хотя бы одного токена.");
+    return { tickLower, tickUpper, maxBloom: positionSettings.maxBloom, maxSolberry: positionSettings.maxSolberry, slippageBps: 100 };
+  }, [positionSettings]);
+
   const openPosition = useCallback(async (): Promise<boolean> => {
     if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
       setTxState("error");
@@ -527,14 +550,9 @@ export function useSolanaGarden(): WalletGardenState {
     }
     try {
       const { buildVaultOpen } = await import("./raydiumPosition");
-      const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint);
-      const [bloomVault, secondVault] = await Promise.all([
-        connection.getTokenAccountBalance(addresses.vault, "confirmed"),
-        connection.getTokenAccountBalance(addresses.secondVault, "confirmed"),
-      ]);
       const position = await buildVaultOpen(
         { connection, programId, admin: publicKey, bloomMint, secondMint, poolId },
-        { maxBloom: bloomVault.value.uiAmountString ?? "0", maxSolberry: secondVault.value.uiAmountString ?? "0", slippageBps: 100 },
+        positionLimits(),
       );
       return sendAndConfirm(position.transaction, `Позиция CLMM открыта в диапазоне ${position.tickLower}–${position.tickUpper}.`, position.signers);
     } catch (error) {
@@ -542,7 +560,7 @@ export function useSolanaGarden(): WalletGardenState {
       setTxMessage(error instanceof Error ? error.message : "Не удалось открыть позицию CLMM.");
       return false;
     }
-  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, programId, publicKey, secondMint, sendAndConfirm]);
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, poolId, positionLimits, programId, publicKey, secondMint, sendAndConfirm]);
 
   const closePosition = useCallback(async (): Promise<boolean> => {
     if (!connected || !publicKey || !bloomMint || !secondMint || !poolId || !isConfigured || !isAdmin) {
@@ -584,11 +602,27 @@ export function useSolanaGarden(): WalletGardenState {
       setTxMessage("Для ребалансировки сначала откройте позицию.");
       return false;
     }
+    try {
+      const limits = positionLimits();
+      if (!publicKey || !bloomMint || !secondMint || !poolId || !isAdmin) throw new Error("Подключите администратора настроенного Vault.");
+      const { loadVault } = await import("./raydiumContext");
+      const { MIN_TICK, MAX_TICK } = await import("@raydium-io/raydium-sdk-v2");
+      const vault = await loadVault({ connection, programId, admin: publicKey, bloomMint, secondMint, poolId });
+      if ([limits.tickLower, limits.tickUpper].some(tick => tick < MIN_TICK || tick > MAX_TICK || tick % vault.pool.tickSpacing !== 0)) {
+        throw new Error(`Границы должны быть кратны шагу ${vault.pool.tickSpacing} и находиться между ${MIN_TICK} и ${MAX_TICK}.`);
+      }
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Проверьте параметры новой позиции.");
+      return false;
+    }
     if (!await closePosition()) return false;
     return openPosition();
-  }, [closePosition, hasActivePosition, openPosition]);
+  }, [bloomMint, closePosition, connection, hasActivePosition, isAdmin, openPosition, poolId, positionLimits, programId, publicKey, secondMint]);
 
   return {
+    positionSettings,
+    setPositionSettings,
     connected,
     solBalance,
     bloomBalance,

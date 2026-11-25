@@ -6,3 +6,10 @@ export function createSetPausedInstruction(input: {
   admin: PublicKey;
   paused: boolean;
 }): TransactionInstruction;
+
+export function createSetSecondaryAdminInstruction(input: {
+  programId: PublicKey;
+  gardenState: PublicKey;
+  admin: PublicKey;
+  secondaryAdmin: PublicKey;
+}): TransactionInstruction;

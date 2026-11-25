@@ -5,7 +5,7 @@ use crate::CryptoGardenError;
 pub fn validate_swap_limit(vault_balance: u64, amount_in: u64) -> Result<()> {
     require!(amount_in > 0, CryptoGardenError::ZeroAmount);
     require!(
-        amount_in <= vault_balance / 2,
+        amount_in <= vault_balance,
         CryptoGardenError::SwapExceedsLimit
     );
     Ok(())
@@ -28,9 +28,9 @@ mod tests {
     use super::{validate_swap_limit, validate_tick_range};
 
     #[test]
-    fn swap_limit_accepts_half_balance_and_rejects_more() {
-        assert!(validate_swap_limit(100_000, 50_000).is_ok());
-        assert!(validate_swap_limit(100_000, 50_001).is_err());
+    fn swap_limit_accepts_balance_and_rejects_more() {
+        assert!(validate_swap_limit(100_000, 100_000).is_ok());
+        assert!(validate_swap_limit(100_000, 100_001).is_err());
     }
 
     #[test]
