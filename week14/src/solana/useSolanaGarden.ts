@@ -8,12 +8,21 @@ import {
   SystemProgram,
   SYSVAR_RENT_PUBKEY,
   Signer,
+  Keypair,
 } from "@solana/web3.js";
 import {
+  AuthorityType,
+  createInitializeMultisigInstruction,
+  createMintToInstruction,
+  createSetAuthorityInstruction,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
+  getMinimumBalanceForRentExemptMultisig,
   getAssociatedTokenAddressSync,
+  getMint,
+  getMultisig,
+  MULTISIG_SIZE,
 } from "@solana/spl-token";
 import { decodeGardenState, decodeGardenerCard } from "./garden-state.mjs";
 import { parseTokenAmount } from "./amounts.mjs";
@@ -73,6 +82,9 @@ export interface WalletGardenState {
   withdrawShares: (shares: string) => Promise<boolean>;
   swapTokens: (fromType: "SOLBERRY" | "BLOOM", amount: number) => Promise<boolean>;
   addHarvestedBloom: (amount: number) => void;
+  harvestedBloom: number;
+  configureBloomMinting: () => Promise<boolean>;
+  mintBloom: (amount: string) => Promise<boolean>;
   refresh: () => Promise<void>;
   canInitialize: boolean;
   initializeVault: () => Promise<boolean>;
@@ -116,6 +128,7 @@ export function useSolanaGarden(): WalletGardenState {
   const [poolId, setPoolId] = useState<PublicKey | null>(null);
   const [solBalance, setSolBalance] = useState(0);
   const [bloomBalance, setBloomBalance] = useState(0);
+  const [harvestedBloom, setHarvestedBloom] = useState(() => Number(localStorage.getItem("cryptogarden_harvested_bloom") ?? 0));
   const [sharesBalance, setSharesBalance] = useState(0);
   const [tvl, setTvl] = useState(0);
   const [totalShares, setTotalShares] = useState(0);
@@ -527,9 +540,85 @@ export function useSolanaGarden(): WalletGardenState {
     }
   }, [bloomMint, connected, isConfigured, isPrimaryAdmin, programId, publicKey, secondMint, sendAndConfirm]);
 
-  const addHarvestedBloom = useCallback((_amount: number) => {
-    // Phaser harvest inventory is local game state; it does not change SPL balances.
+  const addHarvestedBloom = useCallback((amount: number) => {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    setHarvestedBloom((current) => {
+      const next = current + amount;
+      localStorage.setItem("cryptogarden_harvested_bloom", String(next));
+      return next;
+    });
   }, []);
+
+  const configureBloomMinting = useCallback(async (): Promise<boolean> => {
+    if (!connected || !publicKey || !bloomMint || !isConfigured || !isPrimaryAdmin || !secondaryAdminAddress) {
+      setTxState("error");
+      setTxMessage("Настроить выпуск BLOOM может основной администратор Vault после назначения второго администратора.");
+      return false;
+    }
+    try {
+      const mintState = await getMint(connection, bloomMint, "confirmed", TOKEN_PROGRAM_ID);
+      if (!mintState.mintAuthority) throw new Error("Для BLOOM отключено право выпуска.");
+      const signers = [publicKey, new PublicKey(secondaryAdminAddress)].sort((left, right) => left.toBase58().localeCompare(right.toBase58()));
+      if (signers[0].equals(signers[1])) throw new Error("Основной и второй администраторы должны быть разными кошельками.");
+
+      if (!mintState.mintAuthority.equals(publicKey)) {
+        const currentAuthority = await getMultisig(connection, mintState.mintAuthority, "confirmed", TOKEN_PROGRAM_ID).catch(() => null);
+        const configuredSigners = currentAuthority?.n === 2
+          ? [currentAuthority.signer1, currentAuthority.signer2].map((key) => key.toBase58()).sort()
+          : [];
+        const expectedSigners = signers.map((key) => key.toBase58()).sort();
+        if (currentAuthority?.isInitialized && currentAuthority.m === 1 && configuredSigners.join(":") === expectedSigners.join(":")) {
+          setTxState("success");
+          setTxMessage("Выпуск BLOOM уже включён для обоих администраторов.");
+          return true;
+        }
+        throw new Error("Подключённый основной администратор должен владеть правом выпуска BLOOM.");
+      }
+
+      const multisig = Keypair.generate();
+      const rent = await getMinimumBalanceForRentExemptMultisig(connection, "confirmed");
+      const transaction = new Transaction().add(
+        SystemProgram.createAccount({ fromPubkey: publicKey, newAccountPubkey: multisig.publicKey, lamports: rent, space: MULTISIG_SIZE, programId: TOKEN_PROGRAM_ID }),
+        createInitializeMultisigInstruction(multisig.publicKey, signers, 1, TOKEN_PROGRAM_ID),
+        createSetAuthorityInstruction(bloomMint, publicKey, AuthorityType.MintTokens, multisig.publicKey, [], TOKEN_PROGRAM_ID),
+      );
+      return sendAndConfirm(transaction, "Оба администратора теперь могут выпускать BLOOM для своего кошелька.", [multisig]);
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось включить выпуск BLOOM для администраторов.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isConfigured, isPrimaryAdmin, publicKey, secondaryAdminAddress, sendAndConfirm]);
+
+  const mintBloom = useCallback(async (amount: string): Promise<boolean> => {
+    if (!connected || !publicKey || !bloomMint || !isConfigured || !isAdmin) {
+      setTxState("error");
+      setTxMessage("Выпуск BLOOM доступен только администраторам настроенного Vault.");
+      return false;
+    }
+    try {
+      const mintState = await getMint(connection, bloomMint, "confirmed", TOKEN_PROGRAM_ID);
+      if (!mintState.mintAuthority) throw new Error("Для BLOOM отключено право выпуска.");
+      const multisig = await getMultisig(connection, mintState.mintAuthority, "confirmed", TOKEN_PROGRAM_ID);
+      const expectedAdmins = [primaryAdminAddress, secondaryAdminAddress].filter((key): key is string => !!key).sort();
+      const configuredSigners = [multisig.signer1, multisig.signer2].slice(0, multisig.n).map((key) => key.toBase58()).sort();
+      if (!multisig.isInitialized || multisig.m !== 1 || multisig.n !== 2 || expectedAdmins.length !== 2 || configuredSigners.join(":") !== expectedAdmins.join(":")) {
+        throw new Error("Сначала основной администратор должен включить выпуск BLOOM для обоих администраторов.");
+      }
+      if (!configuredSigners.includes(publicKey.toBase58())) throw new Error("Подключите один из двух кошельков администратора.");
+      const rawAmount = parseTokenAmount(amount, mintState.decimals);
+      const destination = getAssociatedTokenAddressSync(bloomMint, publicKey);
+      const transaction = new Transaction().add(
+        createAssociatedTokenAccountIdempotentInstruction(publicKey, destination, publicKey, bloomMint),
+        createMintToInstruction(bloomMint, destination, mintState.mintAuthority, rawAmount, [publicKey], TOKEN_PROGRAM_ID),
+      );
+      return sendAndConfirm(transaction, `${amount} BLOOM выпущено на подключённый кошелёк.`);
+    } catch (error) {
+      setTxState("error");
+      setTxMessage(error instanceof Error ? error.message : "Не удалось выпустить BLOOM.");
+      return false;
+    }
+  }, [bloomMint, connected, connection, isAdmin, isConfigured, primaryAdminAddress, publicKey, secondaryAdminAddress, sendAndConfirm]);
 
   const positionLimits = useCallback(() => {
     const tickLower = Number(positionSettings.tickLower);
@@ -652,6 +741,9 @@ export function useSolanaGarden(): WalletGardenState {
     withdrawShares,
     swapTokens,
     addHarvestedBloom,
+    harvestedBloom,
+    configureBloomMinting,
+    mintBloom,
     refresh,
     canInitialize: connected && !!bloomMint && !!secondMint && programDeployed && !isConfigured,
     initializeVault,

@@ -57,7 +57,7 @@ export class CropManager {
       // Грядка 5 (Нижняя правая, центр 700, 490): Подросшие ростки
       { id: 13, x: 676, y: 490, cropType: 0, stage: 2, watered: false, waterLevel: 60, growthProgress: 65 },
       { id: 14, x: 700, y: 490, cropType: 0, stage: 2, watered: true, waterLevel: 80, growthProgress: 75 },
-    ];
+    ].map((plot) => ({ ...plot, planted: true }));
   }
 
   saveState() {
@@ -86,7 +86,6 @@ export class CropManager {
     plot.planted = true;
     plot.cropType = cropType;
     plot.stage = 0;
-    plot.planted = false;
     plot.growthProgress = 0;
     plot.watered = false;
     plot.waterLevel = 50;
@@ -101,8 +100,9 @@ export class CropManager {
     }
 
     const harvestedType = plot.cropType;
-    // Сбрасываем на стадию семян или ростка после сбора
+    // Собранная грядка становится пустой и готовой к новой посадке.
     plot.stage = 0;
+    plot.planted = false;
     plot.growthProgress = 0;
     plot.watered = false;
     plot.waterLevel = 40;

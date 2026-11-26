@@ -650,7 +650,7 @@ export class FarmScene extends Phaser.Scene {
       const d = Phaser.Math.Distance.Between(px, py, plot.x, plot.y);
       if (d < 50 && d < closestDist) {
         closestDist = d;
-        const label = plot.stage === 3 ? "Собрать урожай" : plot.watered ? "Растет..." : "Полить";
+        const label = plot.stage === 3 ? "Собрать урожай" : !plot.planted ? "Посадить семена" : plot.watered ? "Растет..." : "Полить";
         targetObj = { type: "crop", id: plot.id, x: plot.x, y: plot.y, label };
       }
     });
