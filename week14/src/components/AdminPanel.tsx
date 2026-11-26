@@ -19,6 +19,8 @@ interface AdminPanelProps {
   onOpenPosition: () => Promise<boolean>;
   onClosePosition: () => Promise<boolean>;
   onSetSecondaryAdmin: (address: string) => Promise<boolean>;
+  onConfigureBloomMinting: () => Promise<boolean>;
+  onMintBloom: (amount: string) => Promise<boolean>;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -37,9 +39,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onOpenPosition,
   onClosePosition,
   onSetSecondaryAdmin,
+  onConfigureBloomMinting,
+  onMintBloom,
 }) => {
   const [loading, setLoading] = useState(false);
   const [secondaryAdminInput, setSecondaryAdminInput] = useState("GKrPvGKS6H4CXxjD53VKmgfzkGE4sJxpvMrQ7z8cNv8m");
+  const [mintAmount, setMintAmount] = useState("100");
 
   const handleAction = async (action: () => void | Promise<unknown>) => {
     setLoading(true);
@@ -127,6 +132,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </div>
 
       <PositionSettingsForm value={positionSettings} onChange={onPositionSettingsChange} disabled={loading} />
+      <section className="my-4 rounded-xl border border-fuchsia-500/30 bg-[#0b150d] p-4 text-sm text-gray-200">
+        <h4 className="font-bold text-fuchsia-200">Выпуск тестовых BLOOM</h4>
+        <p className="mt-1 text-xs text-gray-400">Основной администратор настраивает общий multisig. Затем любой из двух администраторов может выпустить токены на свой кошелёк.</p>
+        {isPrimaryAdmin && (
+          <button
+            className="mt-3 rounded-lg border border-fuchsia-400/40 bg-fuchsia-500/15 px-3 py-2 text-xs font-bold text-fuchsia-100 disabled:opacity-40"
+            disabled={loading}
+            onClick={() => void handleAction(onConfigureBloomMinting)}
+            type="button"
+          >
+            Включить выпуск для обоих администраторов
+          </button>
+        )}
+        {isAdmin && (
+          <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => {
+            event.preventDefault();
+            void handleAction(() => onMintBloom(mintAmount));
+          }}>
+            <input aria-label="Количество BLOOM для выпуска" className="min-w-0 flex-1 rounded-lg border border-fuchsia-500/30 bg-[#07100a] px-3 py-2 text-white" min="0.000001" onChange={(event) => setMintAmount(event.target.value)} step="0.000001" type="number" value={mintAmount} />
+            <button className="rounded-lg border border-fuchsia-400/40 bg-fuchsia-500/15 px-3 py-2 text-xs font-bold text-fuchsia-100 disabled:opacity-40" disabled={loading} type="submit">Выпустить на свой кошелёк</button>
+          </form>
+        )}
+      </section>
       <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">
         <button
           onClick={() => handleAction(onOpenPosition)}

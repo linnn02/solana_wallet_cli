@@ -124,6 +124,8 @@ function GardenGameApp() {
               onOpenPosition={() => walletData.openPosition()}
               onClosePosition={() => walletData.closePosition()}
               onSetSecondaryAdmin={walletData.setSecondaryAdmin}
+              onConfigureBloomMinting={walletData.configureBloomMinting}
+              onMintBloom={walletData.mintBloom}
             />
             {walletData.txMessage && <p role="status" className="mt-2 rounded-xl bg-[#161616] p-3 text-sm text-white">{walletData.txMessage}</p>}
           </div>
