@@ -56,6 +56,7 @@ export interface WalletGardenState {
   connected: boolean;
   solBalance: number;
   bloomBalance: number;
+  solberryBalance: number;
   sharesBalance: number;
   tvl: number;
   totalShares: number;
@@ -128,6 +129,7 @@ export function useSolanaGarden(): WalletGardenState {
   const [poolId, setPoolId] = useState<PublicKey | null>(null);
   const [solBalance, setSolBalance] = useState(0);
   const [bloomBalance, setBloomBalance] = useState(0);
+  const [solberryBalance, setSolberryBalance] = useState(0);
   const [harvestedBloom, setHarvestedBloom] = useState(() => Number(localStorage.getItem("cryptogarden_harvested_bloom") ?? 0));
   const [sharesBalance, setSharesBalance] = useState(0);
   const [tvl, setTvl] = useState(0);
@@ -169,6 +171,7 @@ export function useSolanaGarden(): WalletGardenState {
   const refresh = useCallback(async () => {
     if (!connected || !publicKey || !bloomMint || !secondMint) {
       setBloomBalance(0);
+      setSolberryBalance(0);
       setSharesBalance(0);
       setTvl(0);
       setTotalShares(0);
@@ -190,19 +193,28 @@ export function useSolanaGarden(): WalletGardenState {
       const addresses = deriveAddresses(publicKey, programId, bloomMint, secondMint);
       const gardenInfo = await connection.getAccountInfo(addresses.garden, "confirmed");
       if (!gardenInfo) {
-        const [programInfo, bloomAccount, solLamports] = await Promise.all([
+        const userSecond = getAssociatedTokenAddressSync(secondMint, publicKey);
+        const [programInfo, bloomAccount, secondAccount, solLamports] = await Promise.all([
           connection.getAccountInfo(programId, "confirmed"),
           connection.getAccountInfo(addresses.userBloom, "confirmed"),
+          connection.getAccountInfo(userSecond, "confirmed"),
           connection.getBalance(publicKey, "confirmed"),
         ]);
         if (bloomAccount && !bloomAccount.owner.equals(TOKEN_PROGRAM_ID)) {
           throw new Error("BLOOM token account has an unexpected owner.");
         }
+        if (secondAccount && !secondAccount.owner.equals(TOKEN_PROGRAM_ID)) {
+          throw new Error("SOLBERRY token account has an unexpected owner.");
+        }
         const bloomBalance = bloomAccount
           ? await connection.getTokenAccountBalance(addresses.userBloom, "confirmed")
           : null;
+        const solberryBalance = secondAccount
+          ? await connection.getTokenAccountBalance(userSecond, "confirmed")
+          : null;
         const deployed = !!programInfo?.executable;
         setBloomBalance(Number(bloomBalance?.value.uiAmount ?? 0));
+        setSolberryBalance(Number(solberryBalance?.value.uiAmount ?? 0));
         setSharesBalance(0);
         setTvl(0);
         setTotalShares(0);
@@ -222,14 +234,17 @@ export function useSolanaGarden(): WalletGardenState {
       }
       if (!gardenInfo.owner.equals(programId)) throw new Error("Garden PDA принадлежит другой программе.");
       const garden = decodeGardenState(gardenInfo.data);
-      const [bloomAccount, shareAccount, tokenBalance, solLamports] = await Promise.all([
+      const userSecond = getAssociatedTokenAddressSync(secondMint, publicKey);
+      const [bloomAccount, shareAccount, secondAccount, tokenBalance, solLamports] = await Promise.all([
         connection.getAccountInfo(addresses.userBloom, "confirmed"),
         connection.getAccountInfo(addresses.userShares, "confirmed"),
+        connection.getAccountInfo(userSecond, "confirmed"),
         connection.getTokenAccountBalance(addresses.vault, "confirmed").catch(() => null),
         connection.getBalance(publicKey, "confirmed"),
       ]);
       if (bloomAccount && !bloomAccount.owner.equals(TOKEN_PROGRAM_ID)) throw new Error("BLOOM token account has an unexpected owner.");
       if (shareAccount && !shareAccount.owner.equals(TOKEN_PROGRAM_ID)) throw new Error("Share token account has an unexpected owner.");
+      if (secondAccount && !secondAccount.owner.equals(TOKEN_PROGRAM_ID)) throw new Error("SOLBERRY token account has an unexpected owner.");
       const [bloomMintInfo, shareMintInfo] = await Promise.all([
         connection.getAccountInfo(bloomMint, "confirmed"),
         connection.getAccountInfo(addresses.shareMint, "confirmed"),
@@ -239,6 +254,7 @@ export function useSolanaGarden(): WalletGardenState {
       const bloomDecimals = bloomMintInfo.data.readUInt8(44);
       const shareDecimals = shareMintInfo.data.readUInt8(44);
       setBloomBalance(bloomAccount ? Number((await connection.getTokenAccountBalance(addresses.userBloom, "confirmed")).value.uiAmount ?? 0) : 0);
+      setSolberryBalance(secondAccount ? Number((await connection.getTokenAccountBalance(userSecond, "confirmed")).value.uiAmount ?? 0) : 0);
       setSharesBalance(shareAccount ? Number((await connection.getTokenAccountBalance(addresses.userShares, "confirmed")).value.uiAmount ?? 0) : 0);
       setTvl(asTokenUiAmount(garden.totalDeposited, bloomDecimals));
       setTotalShares(asTokenUiAmount(garden.totalShares, shareDecimals));
@@ -715,6 +731,7 @@ export function useSolanaGarden(): WalletGardenState {
     connected,
     solBalance,
     bloomBalance,
+    solberryBalance,
     sharesBalance,
     tvl,
     totalShares,
