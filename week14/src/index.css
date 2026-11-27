@@ -3,7 +3,55 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply antialiased selection:bg-emerald-500 selection:text-black;
+  * {
+    box-sizing: border-box;
   }
+
+  html, body, #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #181124;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  canvas {
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    outline: none;
+  }
+}
+
+/* Стилизация Solana Wallet Button под пиксельную тему */
+.wallet-adapter-button {
+  font-family: inherit !important;
+  font-size: 12px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  background-color: #221633 !important;
+  border: 2px solid #5b3d75 !important;
+  transition: all 0.2s ease !important;
+}
+
+.wallet-adapter-button:hover {
+  background-color: #34224d !important;
+  border-color: #8e5cb8 !important;
+}
+
+.wallet-adapter-modal-wrapper {
+  background: #1e132c !important;
+  border: 3px solid #6b4491 !important;
+  border-radius: 16px !important;
+  color: #fff !important;
+}
+
+.wallet-adapter-modal-button-close {
+  background: #392054 !important;
 }
