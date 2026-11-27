@@ -58,7 +58,7 @@ function GardenGameApp() {
   }, []);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#181124]">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#2b4c2a]">
       {/* 1. Полноэкранный 2D Pixel-Art игровой движок Phaser */}
       <PhaserGame onGameReady={handleGameReady} />
 

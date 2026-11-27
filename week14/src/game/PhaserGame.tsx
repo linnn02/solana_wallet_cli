@@ -40,7 +40,7 @@ export const PhaserGame: React.FC<PhaserGameProps> = ({ onGameReady }) => {
     <div
       ref={containerRef}
       id="phaser-game-container"
-      className="w-full h-full flex items-center justify-center overflow-hidden bg-[#181124]"
+      className="absolute inset-0 w-full h-full overflow-hidden bg-[#345c33]"
       style={{
         imageRendering: "pixelated",
       }}

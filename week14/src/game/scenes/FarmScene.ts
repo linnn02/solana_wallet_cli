@@ -153,10 +153,10 @@ export class FarmScene extends Phaser.Scene {
 
   // ─── Построение карты мира в точности по референсу ────────────────────────
   private buildWorld() {
-    const mapW = 1024;
-    const mapH = 680;
+    const mapW = 1600;
+    const mapH = 1100;
 
-    // 1. Зеленый фон травы
+    // 1. Зеленый фон травы на всю область экрана
     for (let x = 0; x < mapW; x += 32) {
       for (let y = 0; y < mapH; y += 32) {
         this.add.image(x + 16, y + 16, "tile_grass").setDepth(0);
@@ -182,13 +182,13 @@ export class FarmScene extends Phaser.Scene {
     const pond = this.add.image(110, 480, "pond_view").setDepth(2);
     this.physics.add.existing(pond, true);
 
-    // Плавающий карп кои
-    this.koiFish = this.add.sprite(150, 510, "koi_fish").setDepth(3);
+    // Плавающий карп кои (строго внутри синей воды пруда)
+    this.koiFish = this.add.sprite(95, 490, "koi_fish").setDepth(3);
     this.tweens.add({
       targets: this.koiFish,
-      x: 175,
-      y: 495,
-      duration: 3500,
+      x: 122,
+      y: 496,
+      duration: 3200,
       yoyo: true,
       repeat: -1,
       ease: "Sine.easeInOut",
@@ -338,13 +338,13 @@ export class FarmScene extends Phaser.Scene {
 
   // ─── Размещение грядок и растений ─────────────────────────────────────────
   private createGardenBedsLayout() {
-    // 5 больших грядок
+    // 5 больших грядок (размер 96x56, ровно центрированы под 3 растения)
     const bedLocations = [
       { x: 530, y: 310 },
-      { x: 690, y: 310 },
+      { x: 700, y: 310 },
       { x: 530, y: 400 },
       { x: 530, y: 490 },
-      { x: 670, y: 490 },
+      { x: 700, y: 490 },
     ];
 
     bedLocations.forEach((b) => {
@@ -408,10 +408,10 @@ export class FarmScene extends Phaser.Scene {
     this.player.setOffset(7, 18);
     this.player.setCollideWorldBounds(true);
 
-    // Камера плавно следует за персонажем
+    // Камера плавно следует за персонажем (полноэкранный режим)
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    this.cameras.main.setBounds(0, 0, 1024, 680);
-    this.cameras.main.setZoom(1.25);
+    this.cameras.main.setBounds(0, 0, 1600, 1100);
+    this.cameras.main.setZoom(1.35);
   }
 
   // ─── Управление (Клавиатура + Мышь) ─────────────────────────────────────────

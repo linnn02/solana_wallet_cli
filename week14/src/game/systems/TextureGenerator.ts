@@ -697,32 +697,32 @@ export class TextureGenerator {
   // ─── 9. Грядки с ограждением и вспаханной почвой ─────────────────────────────
   private static createGardenBeds(scene: Phaser.Scene) {
     if (scene.textures.exists("garden_bed")) return;
-    const canvas = scene.textures.createCanvas("garden_bed", 80, 56);
+    const canvas = scene.textures.createCanvas("garden_bed", 96, 56);
     if (!canvas) return;
     const ctx = canvas.getContext();
 
     // 1. Темный плодородный чернозем с бороздами
     ctx.fillStyle = "#24130a";
-    ctx.fillRect(4, 4, 72, 48);
+    ctx.fillRect(4, 4, 88, 48);
 
     ctx.fillStyle = "#3d2112";
     for (let y = 6; y < 50; y += 6) {
-      ctx.fillRect(6, y, 68, 4);
+      ctx.fillRect(6, y, 84, 4);
       ctx.fillStyle = "#4a2a18";
-      ctx.fillRect(6, y, 68, 1);
+      ctx.fillRect(6, y, 84, 1);
       ctx.fillStyle = "#3d2112";
     }
 
     // 2. Деревянные бортики грядки (доски)
     ctx.fillStyle = "#693d20";
-    ctx.fillRect(2, 2, 76, 4); // верх
-    ctx.fillRect(2, 50, 76, 4); // низ
+    ctx.fillRect(2, 2, 92, 4); // верх
+    ctx.fillRect(2, 50, 92, 4); // низ
     ctx.fillRect(2, 2, 4, 52); // лево
-    ctx.fillRect(74, 2, 4, 52); // право
+    ctx.fillRect(90, 2, 4, 52); // право
 
     // Блики на досках
     ctx.fillStyle = "#87532f";
-    ctx.fillRect(3, 2, 74, 1);
+    ctx.fillRect(3, 2, 90, 1);
     ctx.fillRect(2, 2, 1, 50);
 
     // 3. Угловые деревянные колышки
@@ -734,9 +734,9 @@ export class TextureGenerator {
     };
 
     drawStake(0, 0);
-    drawStake(74, 0);
+    drawStake(90, 0);
     drawStake(0, 50);
-    drawStake(74, 50);
+    drawStake(90, 50);
 
     canvas.refresh();
   }

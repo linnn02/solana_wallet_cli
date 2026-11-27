@@ -4,11 +4,11 @@ import { FarmScene } from "./scenes/FarmScene";
 export const gameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: "phaser-game-container",
-  width: 1024,
-  height: 680,
+  width: "100%",
+  height: "100%",
   pixelArt: true,
   roundPixels: true,
-  backgroundColor: "#1f3820",
+  backgroundColor: "#345c33",
   physics: {
     default: "arcade",
     arcade: {
@@ -17,7 +17,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     },
   },
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   scene: [FarmScene],
