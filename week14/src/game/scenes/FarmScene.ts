@@ -228,6 +228,58 @@ export class FarmScene extends Phaser.Scene {
     swapBody.setSize(72, 48);
     swapBody.setOffset(12, 38);
 
+    // ─── Вывеска Granary Vault (Четкий HD текст с иконкой по референсу) ───
+    const vaultSignContainer = this.add.container(660, 184).setDepth(161);
+    const vsBg = this.add.graphics();
+    vsBg.fillStyle(0xf8f4eb, 0.98);
+    vsBg.lineStyle(1.5, 0x5a3b22, 1);
+    vsBg.fillRoundedRect(-32, -10, 64, 20, 4);
+    vsBg.strokeRoundedRect(-32, -10, 64, 20, 4);
+
+    const vsIcon = this.add.text(-22, 0, "◎", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
+      fontSize: "18px",
+      color: "#5a3b22",
+      fontStyle: "bold",
+      resolution: 3,
+    }).setOrigin(0.5, 0.5).setScale(0.5);
+
+    const vsText = this.add.text(-12, 0, "Vault", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
+      fontSize: "20px",
+      color: "#2e1a0e",
+      fontStyle: "bold",
+      resolution: 3,
+    }).setOrigin(0, 0.5).setScale(0.5);
+
+    vaultSignContainer.add([vsBg, vsIcon, vsText]);
+
+    // ─── Вывеска Swap (Четкий HD текст с иконкой по референсу) ────────────
+    const swapSignContainer = this.add.container(850, 168).setDepth(166);
+    const swBg = this.add.graphics();
+    swBg.fillStyle(0xf8f4eb, 0.98);
+    swBg.lineStyle(1.5, 0x5a3b22, 1);
+    swBg.fillRoundedRect(-32, -10, 64, 20, 4);
+    swBg.strokeRoundedRect(-32, -10, 64, 20, 4);
+
+    const swIcon = this.add.text(-22, 0, "⇄", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
+      fontSize: "18px",
+      color: "#5a3b22",
+      fontStyle: "bold",
+      resolution: 3,
+    }).setOrigin(0.5, 0.5).setScale(0.5);
+
+    const swText = this.add.text(-12, 0, "Swap", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
+      fontSize: "20px",
+      color: "#2e1a0e",
+      fontStyle: "bold",
+      resolution: 3,
+    }).setOrigin(0, 0.5).setScale(0.5);
+
+    swapSignContainer.add([swBg, swIcon, swText]);
+
     // 6. Деревья сакуры (розовые цветущие кроны)
     const trees = [
       { x: 380, y: 120 },

@@ -332,15 +332,11 @@ export class TextureGenerator {
     ctx.fillStyle = "#14f195";
     ctx.fillRect(40, 54, 16, 3);
 
-    // Табличка [Vault]
-    ctx.fillStyle = "#dfc38d";
-    ctx.fillRect(28, 68, 40, 14);
-    ctx.fillStyle = "#50391d";
-    ctx.fillRect(28, 68, 40, 1);
-    ctx.fillRect(28, 81, 40, 1);
-    ctx.fillStyle = "#2d1f10";
-    ctx.font = "bold 9px monospace";
-    ctx.fillText("VAULT", 34, 79);
+    // Табличка-основание под вывеску
+    ctx.fillStyle = "#3d2716";
+    ctx.fillRect(26, 66, 44, 16);
+    ctx.fillStyle = "#6d472b";
+    ctx.fillRect(28, 68, 40, 12);
 
     // Фонарь
     ctx.fillStyle = "#ffaa00";
@@ -384,12 +380,11 @@ export class TextureGenerator {
     ctx.fillStyle = "#76ff03";
     ctx.fillRect(66, 54, 4, 6);
 
-    // Табличка [Swap]
-    ctx.fillStyle = "#dfc38d";
-    ctx.fillRect(30, 48, 36, 14);
-    ctx.fillStyle = "#2d1f10";
-    ctx.font = "bold 9px monospace";
-    ctx.fillText("SWAP", 36, 59);
+    // Основание под вывеску прилавка
+    ctx.fillStyle = "#3d2716";
+    ctx.fillRect(28, 46, 40, 16);
+    ctx.fillStyle = "#6d472b";
+    ctx.fillRect(30, 48, 36, 12);
 
     canvas.refresh();
   }
