@@ -369,7 +369,7 @@ export class FarmScene extends Phaser.Scene {
         });
         this.cropSprites.set(plot.id, sprite);
 
-        // Для зрелых цветов добавляем покачивание
+        // Для зрелых цветов добавляем покачивание и магическое сияние
         if (plot.stage === 3) {
           this.tweens.add({
             targets: sprite,
@@ -379,6 +379,19 @@ export class FarmScene extends Phaser.Scene {
             repeat: -1,
             ease: "Sine.easeInOut",
           });
+
+          // Мягкое фиолетовое сияние над созревшими цветами Magic Bloom (как на референсе)
+          if (plot.cropType === 0) {
+            const aura = this.add.circle(plot.x, plot.y - 8, 12, 0xd070ff, 0.22).setDepth(plot.y - 1);
+            this.tweens.add({
+              targets: aura,
+              alpha: { from: 0.1, to: 0.35 },
+              scale: { from: 0.9, to: 1.25 },
+              duration: 1400,
+              yoyo: true,
+              repeat: -1,
+            });
+          }
         }
       } else {
         sprite.setFrame(frameIdx);
@@ -496,6 +509,11 @@ export class FarmScene extends Phaser.Scene {
       frequency: 350,
     });
     emitter.setDepth(600);
+
+    // Теплое вечернее освещение в золотисто-фиолетовой гамме (как на референсе)
+    const ambientLight = this.add.rectangle(512, 340, 1024, 680, 0x4a2561, 0.07);
+    ambientLight.setDepth(700);
+    ambientLight.setScrollFactor(0);
   }
 
   // ─── Обработка взаимодействий (Сбор урожая, полив, котик) ────────────────────
