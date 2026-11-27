@@ -138,6 +138,17 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           <span className="font-extrabold text-base text-purple-100">{walletData.bloomBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
 
+        {/* Баланс SOLBERRY */}
+        <div
+          onClick={onOpenSwap}
+          className="flex items-center gap-2 px-4 py-2 bg-[#1e132c]/95 border-2 border-[#9b5945] rounded-2xl text-sm text-white shadow-lg cursor-pointer hover:border-orange-300 transition-all hover:scale-105"
+          title="Баланс SOLBERRY в подключённом кошельке. Открыть обмен"
+        >
+          <span className="text-lg">🍒</span>
+          <span className="text-orange-200 font-semibold">SOLBERRY</span>
+          <span className="font-extrabold text-base text-white">{walletData.solberryBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        </div>
+
         <div className="flex items-center gap-2 px-4 py-1.5 bg-[#1e132c]/90 border border-[#764b9b]/60 rounded-xl text-xs text-white shadow-lg" title="Урожай игрового сада; это не баланс SPL токенов">
           <span>🌱</span>
           <span className="text-purple-300 font-semibold">Игровой урожай</span>
