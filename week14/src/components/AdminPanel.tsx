@@ -1,0 +1,109 @@
+import React, { useState } from "react";
+import { Shield, PauseCircle, PlayCircle, RefreshCw, Award, Activity } from "lucide-react";
+
+interface AdminPanelProps {
+  isAdmin: boolean;
+  isPaused: boolean;
+  totalFees: number;
+  activePositions: number;
+  onTogglePause: () => void;
+  onCollectFees: () => void;
+  onRebalanceCLMM: () => void;
+}
+
+export const AdminPanel: React.FC<AdminPanelProps> = ({
+  isAdmin,
+  isPaused,
+  totalFees,
+  activePositions,
+  onTogglePause,
+  onCollectFees,
+  onRebalanceCLMM,
+}) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleAction = async (action: () => void) => {
+    setLoading(true);
+    try {
+      await action();
+    } finally {
+      setTimeout(() => setLoading(false), 500);
+    }
+  };
+
+  return (
+    <div className="bg-[#121f15] border border-amber-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+      <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl pointer-events-none"></div>
+
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400">
+            <Shield className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-amber-300">Панель Управления Садом (Admin)</h3>
+            <p className="text-xs text-gray-400">Управление Raydium CLMM позициями и статусом протокола</p>
+          </div>
+        </div>
+        <span className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${isPaused ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"}`}>
+          {isPaused ? "ПАУЗА (PAUSED)" : "РАБОТАЕТ (ACTIVE)"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+        <div className="bg-[#0b150d] border border-[#1d3b25] p-3 rounded-xl">
+          <span className="text-[11px] text-gray-400">Собранные комиссии:</span>
+          <div className="text-lg font-mono font-bold text-amber-400 mt-0.5">
+            {totalFees.toLocaleString()} BLOOM
+          </div>
+        </div>
+        <div className="bg-[#0b150d] border border-[#1d3b25] p-3 rounded-xl">
+          <span className="text-[11px] text-gray-400">Активных Raydium позиций:</span>
+          <div className="text-lg font-mono font-bold text-emerald-400 mt-0.5">
+            {activePositions} CLMM
+          </div>
+        </div>
+        <div className="bg-[#0b150d] border border-[#1d3b25] p-3 rounded-xl">
+          <span className="text-[11px] text-gray-400">Статус контракта:</span>
+          <div className="text-sm font-semibold text-gray-200 mt-1 flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-emerald-400" />
+            Devnet 100% OK
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2.5 pt-2 border-t border-[#1d3b25]">
+        <button
+          onClick={() => handleAction(onTogglePause)}
+          disabled={loading}
+          className={`flex-1 min-w-[140px] py-2 px-3 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition ${
+            isPaused
+              ? "bg-emerald-600 hover:bg-emerald-500 text-black"
+              : "bg-red-950 hover:bg-red-900 text-red-200 border border-red-800"
+          }`}
+        >
+          {isPaused ? <PlayCircle className="w-4 h-4" /> : <PauseCircle className="w-4 h-4" />}
+          {isPaused ? "Возобновить сад" : "Приостановить (Pause)"}
+        </button>
+
+        <button
+          onClick={() => handleAction(onCollectFees)}
+          disabled={loading}
+          className="flex-1 min-w-[140px] py-2 px-3 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+        >
+          <Award className="w-4 h-4" />
+          Собрать комиссии CLMM
+        </button>
+
+        <button
+          onClick={() => handleAction(onRebalanceCLMM)}
+          disabled={loading}
+          className="flex-1 min-w-[140px] py-2 px-3 bg-[#152e1d] hover:bg-[#1c3d27] text-emerald-300 border border-emerald-500/30 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Ребалансировка пула
+        </button>
+      </div>
+    </div>
+  );
+};
