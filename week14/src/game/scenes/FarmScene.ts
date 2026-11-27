@@ -23,7 +23,10 @@ export class FarmScene extends Phaser.Scene {
 
   // Интерактивные объекты и подсказки
   private interactPromptContainer!: Phaser.GameObjects.Container;
-  private promptText!: Phaser.GameObjects.Text;
+  private promptBg!: Phaser.GameObjects.Graphics;
+  private promptKeyBg!: Phaser.GameObjects.Graphics;
+  private promptKeyText!: Phaser.GameObjects.Text;
+  private promptLabelText!: Phaser.GameObjects.Text;
   private selectionBox!: Phaser.GameObjects.Graphics;
   private activeTarget: {
     type: "crop" | "vault" | "swap" | "cat" | "house";
@@ -396,20 +399,33 @@ export class FarmScene extends Phaser.Scene {
     // Контейнер с контекстной подсказкой [E Собрать урожай]
     this.interactPromptContainer = this.add.container(0, 0).setDepth(1000).setVisible(false);
 
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0a120c, 0.9);
-    bg.lineStyle(1.5, 0x2ecc71, 0.9);
-    bg.fillRoundedRect(-60, -14, 120, 26, 6);
-    bg.strokeRoundedRect(-60, -14, 120, 26, 6);
+    this.promptBg = this.add.graphics();
+    this.promptKeyBg = this.add.graphics();
 
-    this.promptText = this.add.text(0, -1, "[E] Собрать урожай", {
-      fontFamily: "monospace",
-      fontSize: "10px",
-      color: "#ffffff",
+    // Белая клавиша с черной буквой 'E'
+    this.promptKeyText = this.add.text(0, 0, "E", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif",
+      fontSize: "20px",
+      color: "#181124",
       fontStyle: "bold",
-    }).setOrigin(0.5);
+      resolution: 3,
+    }).setOrigin(0.5, 0.5).setScale(0.5);
 
-    this.interactPromptContainer.add([bg, this.promptText]);
+    // Четкий антиалиасинг текст действия (высокое разрешение + даунскейл)
+    this.promptLabelText = this.add.text(0, 0, "Собрать урожай", {
+      fontFamily: "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif",
+      fontSize: "22px",
+      color: "#ffffff",
+      fontStyle: "600",
+      resolution: 3,
+    }).setOrigin(0, 0.5).setScale(0.5);
+
+    this.interactPromptContainer.add([
+      this.promptBg,
+      this.promptKeyBg,
+      this.promptKeyText,
+      this.promptLabelText,
+    ]);
   }
 
   // ─── Атмосферные эффекты (Падающие лепестки сакуры) ─────────────────────────
@@ -586,8 +602,36 @@ export class FarmScene extends Phaser.Scene {
     this.selectionBox.clear();
 
     if (this.activeTarget) {
-      this.interactPromptContainer.setPosition(this.activeTarget.x, this.activeTarget.y - 28);
-      this.promptText.setText(`[E] ${this.activeTarget.label}`);
+      this.promptLabelText.setText(this.activeTarget.label);
+
+      // Рассчитываем точную ширину плашки по размеру текста
+      const labelWidth = this.promptLabelText.width * 0.5;
+      const padX = 8;
+      const keySize = 18;
+      const spacing = 8;
+      const totalWidth = padX + keySize + spacing + labelWidth + padX + 2;
+      const height = 26;
+      const halfW = totalWidth / 2;
+
+      this.promptBg.clear();
+      // Аутентичный темный бейдж (как на референсе)
+      this.promptBg.fillStyle(0x1e1329, 0.94);
+      this.promptBg.lineStyle(1.5, 0x583b70, 0.95);
+      this.promptBg.fillRoundedRect(-halfW, -height / 2, totalWidth, height, 6);
+      this.promptBg.strokeRoundedRect(-halfW, -height / 2, totalWidth, height, 6);
+
+      // Белая квадратная клавиша [E] слева
+      this.promptKeyBg.clear();
+      this.promptKeyBg.fillStyle(0xffffff, 1);
+      const keyLeft = -halfW + padX;
+      this.promptKeyBg.fillRoundedRect(keyLeft, -keySize / 2, keySize, keySize, 4);
+
+      this.promptKeyText.setPosition(keyLeft + keySize / 2, 0);
+
+      // Четкий антиалиасинг текст действия справа
+      this.promptLabelText.setPosition(keyLeft + keySize + spacing, 0);
+
+      this.interactPromptContainer.setPosition(this.activeTarget.x, this.activeTarget.y - 30);
       this.interactPromptContainer.setVisible(true);
 
       // Если цель — растение, рисуем белую рамку выделения ровно как на референсе!
