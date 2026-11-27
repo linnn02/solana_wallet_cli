@@ -9,6 +9,8 @@ interface PhaserGameProps {
 export const PhaserGame: React.FC<PhaserGameProps> = ({ onGameReady }) => {
   const gameRef = useRef<Phaser.Game | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const onGameReadyRef = useRef(onGameReady);
+  onGameReadyRef.current = onGameReady;
 
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
@@ -21,17 +23,18 @@ export const PhaserGame: React.FC<PhaserGameProps> = ({ onGameReady }) => {
     const game = new Phaser.Game(config);
     gameRef.current = game;
 
-    if (onGameReady) {
-      onGameReady(game);
+    if (onGameReadyRef.current) {
+      onGameReadyRef.current(game);
     }
 
     return () => {
+      // Очистка только при реальном размонтировании всего приложения
       if (gameRef.current) {
         gameRef.current.destroy(true);
         gameRef.current = null;
       }
     };
-  }, [onGameReady]);
+  }, []); // Пустой массив зависимостей: Phaser создается строго 1 раз
 
   return (
     <div

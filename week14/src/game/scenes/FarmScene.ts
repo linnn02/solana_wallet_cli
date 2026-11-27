@@ -43,37 +43,52 @@ export class FarmScene extends Phaser.Scene {
   }
 
   preload() {
-    TextureGenerator.generateAll(this);
+    try {
+      TextureGenerator.generateAll(this);
+    } catch (e) {
+      console.error("TextureGenerator failed:", e);
+    }
   }
 
   create() {
-    this.createAnimations();
-    this.buildWorld();
-    this.createPlayer();
-    this.setupControls();
-    this.createInteractiveUI();
-    this.createAtmosphereEffects();
+    try {
+      this.createAnimations();
+      this.buildWorld();
+      this.createPlayer();
+      this.setupControls();
+      this.createInteractiveUI();
+      this.createAtmosphereEffects();
 
-    // Слушатель обновления роста культур
-    this.time.addEvent({
-      delay: 3000,
-      callback: () => {
-        cropManager.updateGrowth();
-        this.syncCropSprites();
-      },
-      loop: true,
-    });
+      // Слушатель обновления роста культур
+      this.time.addEvent({
+        delay: 3000,
+        callback: () => {
+          cropManager.updateGrowth();
+          this.syncCropSprites();
+        },
+        loop: true,
+      });
 
-    // Слушатель клика мыши по карте для Click-to-Move
-    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      // Игнорируем клик, если нажата кнопка в UI
-      if (pointer.rightButtonDown()) return;
-      this.targetPoint = new Phaser.Math.Vector2(pointer.worldX, pointer.worldY);
-      this.isMovingToTarget = true;
-    });
+      // Слушатель клика мыши по карте для Click-to-Move
+      this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        // Игнорируем клик, если нажата кнопка в UI
+        if (pointer.rightButtonDown()) return;
+        this.targetPoint = new Phaser.Math.Vector2(pointer.worldX, pointer.worldY);
+        this.isMovingToTarget = true;
+      });
 
-    // Запускаем мирную фоновую музыку
-    sound.startMusic();
+      // Запускаем фоновую музыку при первом клике пользователя
+      this.input.once("pointerdown", () => {
+        sound.startMusic();
+      });
+    } catch (e: any) {
+      console.error("Error during FarmScene.create:", e);
+      this.add.text(20, 20, "Scene Load Error: " + (e?.message || e), {
+        fontSize: "14px",
+        color: "#ff4444",
+        backgroundColor: "#000000",
+      }).setDepth(9999);
+    }
   }
 
   // ─── Анимации персонажа ───────────────────────────────────────────────────

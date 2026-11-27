@@ -26,6 +26,9 @@ function GardenGameApp() {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [activeHotbarSlot, setActiveHotbarSlot] = useState(2); // по умолчанию семена
 
+  const walletDataRef = React.useRef(walletData);
+  walletDataRef.current = walletData;
+
   // Слушатель событий игрового мира Phaser
   const handleGameReady = useCallback((game: Phaser.Game) => {
     setGameInstance(game);
@@ -36,9 +39,9 @@ function GardenGameApp() {
     game.events.on("toggle-map", () => setIsMapOpen((prev) => !prev));
 
     game.events.on("harvest-success", (data: { cropType: number; amount: number }) => {
-      walletData.addHarvestedBloom(data.amount);
+      walletDataRef.current.addHarvestedBloom(data.amount);
     });
-  }, [walletData]);
+  }, []);
 
   // Закрытие всех модальных окон по кнопке Escape
   useEffect(() => {
