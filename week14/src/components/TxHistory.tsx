@@ -5,7 +5,7 @@ import { History, ExternalLink, ArrowUpRight, ArrowDownRight, Clock } from "luci
 interface TxItem {
   signature: string;
   slot: number;
-  blockTime: number | null;
+  blockTime: number | null | undefined;
   status: "success" | "error";
   type: string;
 }
