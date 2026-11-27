@@ -16,6 +16,7 @@ export class FarmScene extends Phaser.Scene {
     I: Phaser.Input.Keyboard.Key;
     M: Phaser.Input.Keyboard.Key;
   };
+  private playerVisual!: Phaser.GameObjects.Image;
 
   private targetPoint: Phaser.Math.Vector2 | null = null;
   private isMovingToTarget = false;
@@ -39,8 +40,8 @@ export class FarmScene extends Phaser.Scene {
 
   // Визуальные элементы растений
   private cropSprites: Map<number, Phaser.GameObjects.Sprite> = new Map();
-  private koiFish!: Phaser.GameObjects.Sprite;
-  private catSprite!: Phaser.GameObjects.Sprite;
+  private koiFish: Phaser.GameObjects.Image[] = [];
+  private catSprite!: Phaser.GameObjects.Image;
 
   constructor() {
     super({ key: "FarmScene" });
@@ -48,6 +49,10 @@ export class FarmScene extends Phaser.Scene {
 
   preload() {
     try {
+      this.load.image("garden_world", "/crypto-garden-world.png");
+      this.load.image("farmer_portrait", "/farmer-portrait.png");
+      this.load.image("garden_cat", "/garden-cat.png");
+      this.load.image("koi_sprite", "/koi-sprite.png");
       TextureGenerator.generateAll(this);
     } catch (e) {
       console.error("TextureGenerator failed:", e);
@@ -157,204 +162,57 @@ export class FarmScene extends Phaser.Scene {
 
   // ─── Построение карты мира в точности по референсу ────────────────────────
   private buildWorld() {
-    const mapW = 1600;
-    const mapH = 1100;
+    const mapW = 1672;
+    const mapH = 941;
 
-    // 1. Зеленый фон травы на всю область экрана
-    for (let x = 0; x < mapW; x += 32) {
-      for (let y = 0; y < mapH; y += 32) {
-        this.add.image(x + 16, y + 16, "tile_grass").setDepth(0);
-      }
-    }
+    // Full-scene hand-pixeled environment; gameplay objects remain independent
+    // Phaser objects so crops, movement, collisions and interactions stay live.
+    this.add.image(mapW / 2, mapH / 2, "garden_world").setDisplaySize(mapW, mapH).setDepth(0);
 
-    // 2. Сеть каменных дорожек
-    const pathCoords = [
-      // Дорожка от дома к центру
-      [220, 360], [250, 360], [280, 370], [310, 390], [340, 410], [370, 420], [400, 420],
-      // Вверх к Vault и Swap
-      [420, 380], [440, 340], [460, 290], [500, 250], [540, 220], [580, 210], [620, 210], [660, 210],
-      [700, 210], [740, 210], [780, 220], [820, 230],
-      // Вниз к пруду и причалу
-      [220, 390], [220, 420], [230, 450], [240, 480], [240, 510],
-    ];
-
-    pathCoords.forEach(([px, py]) => {
-      this.add.image(px, py, "tile_path").setDepth(1);
-    });
-
-    // 3. Водоем, водопад и мостик (слева)
-    const pond = this.add.image(110, 480, "pond_view").setDepth(2);
-    this.physics.add.existing(pond, true);
-
-    // Плавающий карп кои (строго внутри синей воды пруда)
-    this.koiFish = this.add.sprite(95, 490, "koi_fish").setDepth(3);
-    this.tweens.add({
-      targets: this.koiFish,
-      x: 122,
-      y: 496,
-      duration: 3200,
-      yoyo: true,
-      repeat: -1,
-      ease: "Sine.easeInOut",
-      onYoyo: () => {
-        this.koiFish.flipX = !this.koiFish.flipX;
-      },
-    });
-
-    // 4. Уютный домик игрока (слева сверху)
-    const house = this.add.image(170, 230, "farmhouse").setDepth(170);
-    this.physics.add.existing(house, true);
-    const houseBody = house.body as Phaser.Physics.Arcade.StaticBody;
-    houseBody.setSize(96, 60);
-    houseBody.setOffset(16, 50);
-
-    // Спящий котик на крыльце
-    this.catSprite = this.add.sprite(250, 335, "sleeping_cat").setDepth(335).setInteractive({ cursor: "pointer" });
+    // Спящий кот на крыльце; дом, пруд и лавки уже нарисованы в world-арте.
+    this.catSprite = this.add.image(465, 373, "garden_cat")
+      .setDisplaySize(124, 75)
+      .setOrigin(0.5, 0.86)
+      .setDepth(373)
+      .setInteractive({ cursor: "pointer" });
+    const restingCatScale = this.catSprite.scaleY;
     this.tweens.add({
       targets: this.catSprite,
-      scaleY: 1.08,
-      duration: 1200,
+      scaleY: { from: restingCatScale * 0.985, to: restingCatScale * 1.015 },
+      duration: 2100,
       yoyo: true,
       repeat: -1,
       ease: "Sine.easeInOut",
     });
 
-    // 5. Здания: Granary Vault и Raydium Swap (справа сверху)
-    const vault = this.add.image(660, 160, "vault_building").setDepth(160);
-    this.physics.add.existing(vault, true);
-    const vaultBody = vault.body as Phaser.Physics.Arcade.StaticBody;
-    vaultBody.setSize(72, 48);
-    vaultBody.setOffset(12, 38);
+    this.createLivingPond();
 
-    const swap = this.add.image(850, 165, "swap_building").setDepth(165);
-    this.physics.add.existing(swap, true);
-    const swapBody = swap.body as Phaser.Physics.Arcade.StaticBody;
-    swapBody.setSize(72, 48);
-    swapBody.setOffset(12, 38);
+    const addBuildingSign = (x: number, y: number, title: string) => {
+      const sign = this.add.container(x, y).setDepth(y + 1);
+      const board = this.add.graphics();
+      board.fillStyle(0x362218, 0.96);
+      board.fillRoundedRect(-52, -15, 104, 30, 4);
+      board.lineStyle(2, 0xc18c53, 1);
+      board.strokeRoundedRect(-52, -15, 104, 30, 4);
+      const text = this.add.text(0, 0, title, {
+        fontFamily: "Inter, system-ui, sans-serif",
+        fontSize: "22px",
+        color: "#fff0d3",
+        fontStyle: "bold",
+        stroke: "#362218",
+        strokeThickness: 3,
+      }).setOrigin(0.5).setScale(0.72);
+      sign.add([board, text]);
+    };
+    addBuildingSign(1160, 191, "Vault");
+    addBuildingSign(1460, 334, "Swap");
 
-    // ─── Вывеска Granary Vault (Четкий HD текст с иконкой по референсу) ───
-    const vaultSignContainer = this.add.container(660, 184).setDepth(161);
-    const vsBg = this.add.graphics();
-    vsBg.fillStyle(0xf8f4eb, 0.98);
-    vsBg.lineStyle(1.5, 0x5a3b22, 1);
-    vsBg.fillRoundedRect(-32, -10, 64, 20, 4);
-    vsBg.strokeRoundedRect(-32, -10, 64, 20, 4);
-
-    const vsIcon = this.add.text(-22, 0, "◎", {
-      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
-      fontSize: "18px",
-      color: "#5a3b22",
-      fontStyle: "bold",
-      resolution: 3,
-    }).setOrigin(0.5, 0.5).setScale(0.5);
-
-    const vsText = this.add.text(-12, 0, "Vault", {
-      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
-      fontSize: "20px",
-      color: "#2e1a0e",
-      fontStyle: "bold",
-      resolution: 3,
-    }).setOrigin(0, 0.5).setScale(0.5);
-
-    vaultSignContainer.add([vsBg, vsIcon, vsText]);
-
-    // ─── Вывеска Swap (Четкий HD текст с иконкой по референсу) ────────────
-    const swapSignContainer = this.add.container(850, 168).setDepth(166);
-    const swBg = this.add.graphics();
-    swBg.fillStyle(0xf8f4eb, 0.98);
-    swBg.lineStyle(1.5, 0x5a3b22, 1);
-    swBg.fillRoundedRect(-32, -10, 64, 20, 4);
-    swBg.strokeRoundedRect(-32, -10, 64, 20, 4);
-
-    const swIcon = this.add.text(-22, 0, "⇄", {
-      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
-      fontSize: "18px",
-      color: "#5a3b22",
-      fontStyle: "bold",
-      resolution: 3,
-    }).setOrigin(0.5, 0.5).setScale(0.5);
-
-    const swText = this.add.text(-12, 0, "Swap", {
-      fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
-      fontSize: "20px",
-      color: "#2e1a0e",
-      fontStyle: "bold",
-      resolution: 3,
-    }).setOrigin(0, 0.5).setScale(0.5);
-
-    swapSignContainer.add([swBg, swIcon, swText]);
-
-    // 6. Деревья сакуры (розовые цветущие кроны)
-    const trees = [
-      { x: 380, y: 120 },
-      { x: 960, y: 150 },
-      { x: 970, y: 390 },
-      { x: 980, y: 560 },
-      { x: 340, y: 570 },
-    ];
-    trees.forEach((t) => {
-      const tree = this.add.image(t.x, t.y, "sakura_tree").setDepth(t.y + 40);
-      this.physics.add.existing(tree, true);
-      const tb = tree.body as Phaser.Physics.Arcade.StaticBody;
-      tb.setSize(24, 24);
-      tb.setOffset(36, 80);
-    });
-
-    // 7. Фонари с теплым свечением
-    const lanterns = [
-      { x: 215, y: 470 }, // у пирса
-      { x: 505, y: 220 }, // у дороги к саду
-      { x: 585, y: 160 }, // у Vault
-      { x: 760, y: 420 }, // у грядок
-      { x: 740, y: 550 },
-    ];
-    lanterns.forEach((l) => {
-      this.add.image(l.x, l.y, "lantern_post").setDepth(l.y);
-      // Мягкое теплое свечение фонаря
-      const glow = this.add.circle(l.x, l.y - 12, 28, 0xffbb33, 0.15).setDepth(l.y - 1);
-      this.tweens.add({
-        targets: glow,
-        alpha: 0.25,
-        scale: 1.1,
-        duration: 1500 + Math.random() * 800,
-        yoyo: true,
-        repeat: -1,
-      });
-    });
-
-    // 8. Деревянные заборы
-    const fences = [
-      { x: 440, y: 330 },
-      { x: 610, y: 330 },
-      { x: 440, y: 430 },
-      { x: 440, y: 530 },
-      { x: 760, y: 480 },
-      { x: 760, y: 530 },
-      { x: 860, y: 540 },
-    ];
-    fences.forEach((f) => {
-      this.add.image(f.x, f.y, "fence_wood").setDepth(f.y);
-    });
-
-    // 9. Грядки с культурами
+    // Интерактивные участки располагаются поверх нарисованных на фоне грядок.
     this.createGardenBedsLayout();
   }
 
   // ─── Размещение грядок и растений ─────────────────────────────────────────
   private createGardenBedsLayout() {
-    // 5 больших грядок (размер 96x56, ровно центрированы под 3 растения)
-    const bedLocations = [
-      { x: 530, y: 310 },
-      { x: 700, y: 310 },
-      { x: 530, y: 400 },
-      { x: 530, y: 490 },
-      { x: 700, y: 490 },
-    ];
-
-    bedLocations.forEach((b) => {
-      this.add.image(b.x, b.y, "garden_bed").setDepth(b.y - 10);
-    });
-
     // Синхронизация растений из CropManager
     this.syncCropSprites();
   }
@@ -365,7 +223,7 @@ export class FarmScene extends Phaser.Scene {
       const frameIdx = plot.cropType * 4 + plot.stage;
 
       if (!sprite) {
-        sprite = this.add.sprite(plot.x, plot.y - 4, "crops_sheet", frameIdx);
+        sprite = this.add.sprite(plot.x, plot.y - 4, "crops_sheet", frameIdx).setScale(1.65);
         sprite.setDepth(plot.y);
         sprite.setInteractive({ cursor: "pointer" });
         sprite.on("pointerdown", () => {
@@ -373,18 +231,19 @@ export class FarmScene extends Phaser.Scene {
         });
         this.cropSprites.set(plot.id, sprite);
 
-        // Для зрелых цветов добавляем покачивание и магическое сияние
-        if (plot.stage === 3) {
-          this.tweens.add({
-            targets: sprite,
-            angle: { from: -2, to: 2 },
-            duration: 1800 + (plot.id % 4) * 200,
-            yoyo: true,
-            repeat: -1,
-            ease: "Sine.easeInOut",
-          });
+        // Лёгкий ветер покачивает все стадии растения, цветы сияют при созревании.
+        this.tweens.add({
+          targets: sprite,
+          angle: { from: plot.stage === 3 ? -2.4 : -1.2, to: plot.stage === 3 ? 2.4 : 1.2 },
+          duration: 1550 + (plot.id % 4) * 190,
+          yoyo: true,
+          repeat: -1,
+          ease: "Sine.easeInOut",
+          delay: (plot.id % 5) * 110,
+        });
 
-          // Мягкое фиолетовое сияние над созревшими цветами Magic Bloom (как на референсе)
+        if (plot.stage === 3) {
+          // Мягкое фиолетовое сияние над созревшими цветами Magic Bloom.
           if (plot.cropType === 0) {
             const aura = this.add.circle(plot.x, plot.y - 8, 12, 0xd070ff, 0.22).setDepth(plot.y - 1);
             this.tweens.add({
@@ -406,16 +265,124 @@ export class FarmScene extends Phaser.Scene {
   // ─── Персонаж фермера ──────────────────────────────────────────────────────
   private createPlayer() {
     // Начальная позиция персонажа точно как на скриншоте (перед грядкой)
-    this.player = this.physics.add.sprite(445, 365, "farmer_sheet", 0);
+    this.player = this.physics.add.sprite(750, 570, "farmer_sheet", 0).setVisible(false);
     this.player.setDepth(370);
     this.player.setSize(18, 14);
     this.player.setOffset(7, 18);
     this.player.setCollideWorldBounds(true);
+    this.playerVisual = this.add.image(this.player.x, this.player.y, "farmer_portrait")
+      .setDisplaySize(108, 118)
+      .setOrigin(0.5, 0.94)
+      .setDepth(this.player.y + 12);
 
     // Камера плавно следует за персонажем (полноэкранный режим)
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    this.cameras.main.setBounds(0, 0, 1600, 1100);
-    this.cameras.main.setZoom(2.2); // zoomed in for tighter framing
+    this.cameras.main.setBounds(0, 0, 1672, 941);
+    const fitScene = (gameSize: Phaser.Structs.Size) => {
+      const camera = this.cameras.main;
+      const fitZoom = Math.min(gameSize.width / 1672, gameSize.height / 941);
+      camera.setZoom(Math.max(0.55, fitZoom));
+    };
+    fitScene(this.scale.gameSize);
+    this.scale.on(Phaser.Scale.Events.RESIZE, fitScene);
+  }
+
+  private createLivingPond() {
+    const ripples = [
+      { x: 275, y: 690, delay: 0 },
+      { x: 455, y: 760, delay: 650 },
+      { x: 590, y: 850, delay: 1250 },
+      { x: 180, y: 820, delay: 900 },
+      { x: 365, y: 900, delay: 350 },
+    ];
+    ripples.forEach(({ x, y, delay }) => {
+      const ring = this.add.ellipse(x, y, 32, 10)
+        .setStrokeStyle(2, 0x9de9ff, 0.68)
+        .setFillStyle(0x82d9f5, 0.05)
+        .setDepth(5);
+      this.tweens.add({
+        targets: ring,
+        scaleX: { from: 0.55, to: 2.2 },
+        scaleY: { from: 0.6, to: 1.5 },
+        alpha: { from: 0.7, to: 0 },
+        duration: 2100,
+        delay,
+        repeat: -1,
+        repeatDelay: 250,
+        ease: "Sine.easeOut",
+      });
+    });
+
+    this.koiFish = [
+      { x: 230, y: 650, distance: 70, duration: 6500 },
+      { x: 390, y: 755, distance: -58, duration: 7600 },
+    ].map(({ x, y, distance, duration }) => {
+      const fish = this.add.image(x, y, "koi_sprite").setDisplaySize(72, 36).setDepth(y + 2);
+      fish.flipX = distance < 0;
+      this.tweens.add({
+        targets: fish,
+        x: x + distance,
+        y: y + (distance > 0 ? 12 : -10),
+        duration,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+        onYoyo: () => { fish.flipX = !fish.flipX; },
+        onRepeat: () => { fish.flipX = !fish.flipX; },
+      });
+      return fish;
+    });
+
+    this.add.particles(88, 410, "sparkle_particle", {
+      x: { min: -25, max: 55 },
+      y: { min: -8, max: 22 },
+      lifespan: 1700,
+      speedX: { min: -8, max: 8 },
+      speedY: { min: 18, max: 50 },
+      scale: { start: 0.65, end: 0 },
+      alpha: { start: 0.7, end: 0 },
+      tint: 0x9feaff,
+      quantity: 1,
+      frequency: 280,
+    }).setDepth(6);
+  }
+
+  private createLanternLighting() {
+    if (!this.textures.exists("lantern_glow")) {
+      const texture = this.textures.createCanvas("lantern_glow", 128, 128);
+      if (!texture) return;
+      const context = texture.getContext();
+      const gradient = context.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gradient.addColorStop(0, "rgba(255, 207, 105, 0.46)");
+      gradient.addColorStop(0.34, "rgba(255, 173, 71, 0.2)");
+      gradient.addColorStop(1, "rgba(255, 146, 48, 0)");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 128, 128);
+      texture.refresh();
+    }
+
+    [
+      { x: 390, y: 320 }, { x: 860, y: 355 }, { x: 1130, y: 420 },
+      { x: 1430, y: 720 }, { x: 780, y: 845 }, { x: 215, y: 680 },
+    ].forEach(({ x, y }, index) => {
+      const glow = this.add.image(x, y, "lantern_glow")
+        .setDisplaySize(210, 210)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0.54)
+        .setDepth(12);
+      const glowScaleX = glow.scaleX;
+      const glowScaleY = glow.scaleY;
+      this.tweens.add({
+        targets: glow,
+        alpha: { from: 0.38, to: 0.62 },
+        scaleX: { from: glowScaleX * 0.94, to: glowScaleX * 1.06 },
+        scaleY: { from: glowScaleY * 0.94, to: glowScaleY * 1.06 },
+        duration: 1700 + index * 240,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
   }
 
   // ─── Управление (Клавиатура + Мышь) ─────────────────────────────────────────
@@ -501,7 +468,7 @@ export class FarmScene extends Phaser.Scene {
   private createAtmosphereEffects() {
     // Падающие розовые лепестки сакуры, плывущие по ветру
     const emitter = this.add.particles(0, 0, "petal_particle", {
-      x: { min: 0, max: 1024 },
+      x: { min: 0, max: 1672 },
       y: -20,
       lifespan: 8000,
       speedX: { min: -25, max: -10 },
@@ -510,14 +477,27 @@ export class FarmScene extends Phaser.Scene {
       scale: { start: 1, end: 0.8 },
       alpha: { start: 0.8, end: 0.4 },
       quantity: 1,
-      frequency: 350,
+      frequency: 580,
     });
     emitter.setDepth(600);
 
-    // Теплое вечернее освещение в золотисто-фиолетовой гамме (как на референсе)
-    const ambientLight = this.add.rectangle(512, 340, 1024, 680, 0x4a2561, 0.07);
-    ambientLight.setDepth(700);
-    ambientLight.setScrollFactor(0);
+    const driftingLeaves = this.add.particles(0, 0, "petal_particle", {
+      x: { min: 0, max: 1672 },
+      y: { min: 0, max: 120 },
+      lifespan: 9000,
+      speedX: { min: -15, max: 18 },
+      speedY: { min: 8, max: 22 },
+      rotate: { min: 0, max: 360 },
+      scale: { start: 0.85, end: 0.55 },
+      alpha: { start: 0.7, end: 0.15 },
+      tint: [0xb4d878, 0x8dbd62, 0xe89cb7],
+      quantity: 1,
+      frequency: 1100,
+    }).setDepth(600);
+    void driftingLeaves;
+
+    this.createLanternLighting();
+
   }
 
   // ─── Обработка взаимодействий (Сбор урожая, полив, котик) ────────────────────
@@ -607,6 +587,12 @@ export class FarmScene extends Phaser.Scene {
     }
 
     this.player.setVelocity(vx, vy);
+    const moving = vx !== 0 || vy !== 0;
+    this.playerVisual.setPosition(
+      this.player.x,
+      this.player.y + Math.sin(time / (moving ? 65 : 420)) * (moving ? 2.5 : 0.8),
+    );
+    this.playerVisual.setFlipX(vx < 0);
 
     // 3. Анимации персонажа
     if (vx !== 0 || vy !== 0) {
@@ -633,6 +619,7 @@ export class FarmScene extends Phaser.Scene {
 
     // Y-sorting: персонаж проходит за деревьями и постройками
     this.player.setDepth(this.player.y + 12);
+    this.playerVisual.setDepth(this.player.y + 13);
 
     // 4. Проверка ближайших интерактивных объектов
     this.checkNearbyInteractions();
@@ -656,24 +643,24 @@ export class FarmScene extends Phaser.Scene {
     });
 
     // Проверяем Vault
-    const vaultDist = Phaser.Math.Distance.Between(px, py, 660, 200);
+    const vaultDist = Phaser.Math.Distance.Between(px, py, 1170, 235);
     if (vaultDist < 60 && vaultDist < closestDist) {
       closestDist = vaultDist;
-      targetObj = { type: "vault", x: 660, y: 190, label: "Открыть Vault" };
+      targetObj = { type: "vault", x: 1170, y: 205, label: "Открыть Vault" };
     }
 
     // Проверяем Swap
-    const swapDist = Phaser.Math.Distance.Between(px, py, 840, 210);
+    const swapDist = Phaser.Math.Distance.Between(px, py, 1450, 305);
     if (swapDist < 60 && swapDist < closestDist) {
       closestDist = swapDist;
-      targetObj = { type: "swap", x: 840, y: 200, label: "Открыть Swap" };
+      targetObj = { type: "swap", x: 1450, y: 275, label: "Открыть Swap" };
     }
 
     // Проверяем Котика
-    const catDist = Phaser.Math.Distance.Between(px, py, 250, 335);
+    const catDist = Phaser.Math.Distance.Between(px, py, 470, 370);
     if (catDist < 45 && catDist < closestDist) {
       closestDist = catDist;
-      targetObj = { type: "cat", x: 250, y: 325, label: "Погладить котика" };
+      targetObj = { type: "cat", x: 470, y: 360, label: "Погладить котика" };
     }
 
     this.activeTarget = targetObj;
