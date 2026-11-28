@@ -33,7 +33,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onSetSecondaryAdmin,
 }) => {
   const [loading, setLoading] = useState(false);
-  const [secondaryAdminInput, setSecondaryAdminInput] = useState("");
+  const [secondaryAdminInput, setSecondaryAdminInput] = useState("4kaVhCsHRMhXcBpBG1hCkxjZ43SS5C2wqcT47iFhdMQq");
 
   const handleAction = async (action: () => void | Promise<unknown>) => {
     setLoading(true);
