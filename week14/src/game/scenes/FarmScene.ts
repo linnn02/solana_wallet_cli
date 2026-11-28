@@ -172,7 +172,7 @@ export class FarmScene extends Phaser.Scene {
     this.createWindFoliage();
 
     // Спящий кот на крыльце; дом, пруд и лавки уже нарисованы в world-арте.
-    this.catSprite = this.add.image(465, 373, "garden_cat")
+    this.catSprite = this.add.image(465, 412, "garden_cat")
       .setDisplaySize(124, 75)
       .setOrigin(0.5, 0.86)
       .setDepth(373)
@@ -723,10 +723,10 @@ export class FarmScene extends Phaser.Scene {
     }
 
     // Проверяем Котика
-    const catDist = Phaser.Math.Distance.Between(px, py, 470, 370);
+    const catDist = Phaser.Math.Distance.Between(px, py, 470, 412);
     if (catDist < 45 && catDist < closestDist) {
       closestDist = catDist;
-      targetObj = { type: "cat", x: 470, y: 360, label: "Погладить котика" };
+      targetObj = { type: "cat", x: 470, y: 402, label: "Погладить котика" };
     }
 
     this.activeTarget = targetObj;
