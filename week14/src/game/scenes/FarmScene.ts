@@ -53,6 +53,7 @@ export class FarmScene extends Phaser.Scene {
       this.load.image("farmer_portrait", "/farmer-portrait.png");
       this.load.image("garden_cat", "/garden-cat.png");
       this.load.image("koi_sprite", "/koi-sprite.png");
+      this.load.image("sakura_branch", "/sakura-branch.png");
       TextureGenerator.generateAll(this);
     } catch (e) {
       console.error("TextureGenerator failed:", e);
@@ -168,6 +169,7 @@ export class FarmScene extends Phaser.Scene {
     // Full-scene hand-pixeled environment; gameplay objects remain independent
     // Phaser objects so crops, movement, collisions and interactions stay live.
     this.add.image(mapW / 2, mapH / 2, "garden_world").setDisplaySize(mapW, mapH).setDepth(0);
+    this.createWindFoliage();
 
     // Спящий кот на крыльце; дом, пруд и лавки уже нарисованы в world-арте.
     this.catSprite = this.add.image(465, 373, "garden_cat")
@@ -378,6 +380,70 @@ export class FarmScene extends Phaser.Scene {
         scaleX: { from: glowScaleX * 0.94, to: glowScaleX * 1.06 },
         scaleY: { from: glowScaleY * 0.94, to: glowScaleY * 1.06 },
         duration: 1700 + index * 240,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
+  }
+
+  private createWindFoliage() {
+    const branches = [
+      { x: 720, y: 70, scale: 0.1, delay: 0 },
+      { x: 1370, y: 125, scale: 0.09, delay: 520 },
+      { x: 1640, y: 430, scale: 0.085, delay: 980 },
+    ];
+    branches.forEach(({ x, y, scale, delay }) => {
+      const branch = this.add.image(x, y, "sakura_branch")
+        .setScale(scale)
+        .setOrigin(0.5, 0.38)
+        .setDepth(22);
+      this.tweens.add({
+        targets: branch,
+        angle: { from: -1.1, to: 1.1 },
+        scaleX: { from: scale * 0.99, to: scale * 1.01 },
+        duration: 2700 + delay,
+        delay,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    });
+
+    if (!this.textures.exists("wind_grass")) {
+      const texture = this.textures.createCanvas("wind_grass", 18, 28);
+      if (texture) {
+        const context = texture.getContext();
+        context.fillStyle = "#284f30";
+        context.fillRect(4, 15, 3, 11);
+        context.fillRect(11, 12, 3, 14);
+        context.fillRect(7, 7, 3, 19);
+        context.fillStyle = "#73a95a";
+        context.fillRect(5, 12, 2, 12);
+        context.fillRect(12, 9, 2, 13);
+        context.fillRect(8, 4, 2, 17);
+        context.fillStyle = "#a1c96b";
+        context.fillRect(8, 4, 2, 5);
+        texture.refresh();
+      }
+    }
+
+    [
+      { x: 690, y: 382 }, { x: 1085, y: 450 }, { x: 1360, y: 545 },
+      { x: 720, y: 830 }, { x: 1290, y: 820 }, { x: 530, y: 580 },
+    ].forEach(({ x, y }, index) => {
+      const grass = this.add.image(x, y, "wind_grass")
+        .setScale(1.05 + (index % 3) * 0.12)
+        .setOrigin(0.5, 1)
+        .setAlpha(0.8)
+        .setDepth(y - 1);
+      const baseScaleX = grass.scaleX;
+      this.tweens.add({
+        targets: grass,
+        angle: { from: -3.2, to: 3.2 },
+        scaleX: { from: baseScaleX * 0.96, to: baseScaleX * 1.04 },
+        duration: 1900 + (index % 4) * 320,
+        delay: index * 145,
         yoyo: true,
         repeat: -1,
         ease: "Sine.easeInOut",
