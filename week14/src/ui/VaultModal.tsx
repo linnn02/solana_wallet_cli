@@ -45,12 +45,12 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
           <div className="text-3xl p-2 bg-[#361e4f] border border-[#8e4cb8] rounded-xl">🏛️</div>
           <div>
             <h2 className="text-lg font-bold text-purple-100">Granary Vault</h2>
-            <p className="text-xs text-purple-300">Хранилище семян и стейкинг токенов BLOOM</p>
+            <p className="text-sm text-purple-300">Хранилище семян и стейкинг токенов BLOOM</p>
           </div>
         </div>
 
         {/* Статистика хранилища */}
-        <div className="grid grid-cols-2 gap-3 mb-5 p-3 bg-[#1c1126] border border-[#523370] rounded-xl text-xs">
+        <div className="grid grid-cols-2 gap-3 mb-5 p-3 bg-[#1c1126] border border-[#523370] rounded-xl text-sm">
           <div>
             <span className="text-purple-400 block text-[11px]">Общий TVL Vault:</span>
             <span className="font-bold text-amber-300 text-sm">{walletData.tvl.toLocaleString()} BLOOM</span>
@@ -65,7 +65,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
         <div className="flex gap-2 mb-4">
           <button
             onClick={() => setTab("deposit")}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg border-2 transition-all ${
+            className={`flex-1 py-2 text-sm font-bold rounded-lg border-2 transition-all ${
               tab === "deposit"
                 ? "bg-[#6c3483] border-[#a569bd] text-white shadow-[0_0_10px_#a569bd]"
                 : "bg-[#2d1b3e] border-[#4a2d66] text-purple-300 hover:bg-[#38224d]"
@@ -75,7 +75,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
           </button>
           <button
             onClick={() => setTab("withdraw")}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg border-2 transition-all ${
+            className={`flex-1 py-2 text-sm font-bold rounded-lg border-2 transition-all ${
               tab === "withdraw"
                 ? "bg-[#6c3483] border-[#a569bd] text-white shadow-[0_0_10px_#a569bd]"
                 : "bg-[#2d1b3e] border-[#4a2d66] text-purple-300 hover:bg-[#38224d]"
@@ -87,7 +87,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
 
         {/* Поле ввода суммы */}
         <div className="mb-4">
-          <div className="flex justify-between text-xs text-purple-300 mb-1">
+          <div className="flex justify-between text-sm text-purple-300 mb-1">
             <span>Сумма:</span>
             <span>
               Доступно:{" "}
@@ -112,7 +112,7 @@ export const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, walletD
                     : walletData.sharesBalance.toString()
                 )
               }
-              className="px-3 py-2 bg-[#3d2357] border border-[#7f4ca6] rounded-xl text-xs font-bold text-purple-200 hover:bg-[#522e75]"
+              className="px-3 py-2 bg-[#3d2357] border border-[#7f4ca6] rounded-xl text-sm font-bold text-purple-200 hover:bg-[#522e75]"
             >
               MAX
             </button>

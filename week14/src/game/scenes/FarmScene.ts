@@ -411,7 +411,7 @@ export class FarmScene extends Phaser.Scene {
     // Камера плавно следует за персонажем (полноэкранный режим)
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
     this.cameras.main.setBounds(0, 0, 1600, 1100);
-    this.cameras.main.setZoom(1.35);
+    this.cameras.main.setZoom(2.2); // zoomed in for tighter framing
   }
 
   // ─── Управление (Клавиатура + Мышь) ─────────────────────────────────────────
