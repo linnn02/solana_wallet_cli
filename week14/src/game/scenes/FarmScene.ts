@@ -63,7 +63,8 @@ export class FarmScene extends Phaser.Scene {
   create() {
     try {
       this.game.events.on("hotbar-slot-changed", (slot: number) => {
-        if (slot >= 2 && slot <= 5) this.selectedCropType = slot - 2;
+        const cropTypeBySlot: Record<number, number> = { 2: 0, 3: 0, 4: 1, 5: 2 };
+        if (cropTypeBySlot[slot] !== undefined) this.selectedCropType = cropTypeBySlot[slot];
       });
       this.createAnimations();
       this.buildWorld();
@@ -229,7 +230,7 @@ export class FarmScene extends Phaser.Scene {
         sprite.setDepth(plot.y);
         sprite.setInteractive({ cursor: "pointer" });
         sprite.on("pointerdown", () => {
-          this.handleInteraction(plot);
+          this.handleInteraction(plot.id);
         });
         this.cropSprites.set(plot.id, sprite);
 
@@ -471,7 +472,7 @@ export class FarmScene extends Phaser.Scene {
       if (this.activeTarget) {
         if (this.activeTarget.type === "crop" && this.activeTarget.id !== undefined) {
           const plot = cropManager.plots.find((p) => p.id === this.activeTarget!.id);
-          if (plot) this.handleInteraction(plot);
+          if (plot) this.handleInteraction(plot.id);
         } else if (this.activeTarget.type === "vault") {
           this.game.events.emit("open-vault");
         } else if (this.activeTarget.type === "swap") {
@@ -567,7 +568,9 @@ export class FarmScene extends Phaser.Scene {
   }
 
   // ─── Обработка взаимодействий (Сбор урожая, полив, котик) ────────────────────
-  private handleInteraction(plot: CropPlot) {
+  private handleInteraction(plotId: number) {
+    const plot = cropManager.plots.find((candidate) => candidate.id === plotId);
+    if (!plot) return;
     if (plot.stage === 3) {
       // Сбор урожая
       const res = cropManager.harvestPlot(plot.id);
